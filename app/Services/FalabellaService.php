@@ -81,6 +81,15 @@ class FalabellaService
     }
 
     /**
+     * Ejecuta cualquier acción GET firmada. Lo usan los comandos de exploración
+     * (publisher:probe) y, más adelante, las consultas de catálogo.
+     */
+    public function call(string $action, array $extra = []): array
+    {
+        return $this->get($action, $extra);
+    }
+
+    /**
      * Lista órdenes creadas después de una fecha ISO 8601.
      *
      * @return array Lista de órdenes
