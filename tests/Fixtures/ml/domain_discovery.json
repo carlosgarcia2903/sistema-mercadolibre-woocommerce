@@ -1,0 +1,55 @@
+[
+ {
+  "domain_id": "MLC-BABY_BODYSUITS",
+  "domain_name": "Bodys para bebés",
+  "category_id": "MLC10209",
+  "category_name": "Bodys y Enteritos",
+  "attributes": []
+ },
+ {
+  "domain_id": "MLC-PAJAMAS",
+  "domain_name": "Pijamas",
+  "category_id": "MLC31419",
+  "category_name": "Pijamas",
+  "attributes": [
+   {
+    "id": "BRAND",
+    "name": "Marca",
+    "value_id": "6699551",
+    "value_name": "Onda Shop"
+   },
+   {
+    "id": "MODEL",
+    "name": "Modelo",
+    "value_id": "46849752",
+    "value_name": "Pijama Navideña"
+   },
+   {
+    "id": "GENDER",
+    "name": "Género",
+    "value_id": "110461",
+    "value_name": "Sin género"
+   },
+   {
+    "id": "AGE_GROUP",
+    "name": "Edad",
+    "value_id": "6725189",
+    "value_name": "Adultos"
+   }
+  ]
+ },
+ {
+  "domain_id": "MLC-BODYSUITS_AND_CATSUITS",
+  "domain_name": "Bodys y catsuits",
+  "category_id": "MLC440352",
+  "category_name": "Body",
+  "attributes": []
+ },
+ {
+  "domain_id": "MLC-BABY_WASHCLOTHS",
+  "domain_name": "Toallitas para bebés",
+  "category_id": "MLC418409",
+  "category_name": "Paños de Algodón",
+  "attributes": []
+ }
+]

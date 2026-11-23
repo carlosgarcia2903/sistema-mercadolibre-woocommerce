@@ -1,0 +1,80 @@
+{
+ "id": "MLC10209",
+ "name": "Bodys y Enteritos",
+ "path_from_root": [
+  {
+   "id": "MLC1384",
+   "name": "Bebés"
+  },
+  {
+   "id": "MLC1396",
+   "name": "Vestuario para Bebés"
+  },
+  {
+   "id": "MLC10209",
+   "name": "Bodys y Enteritos"
+  }
+ ],
+ "attribute_types": "variations",
+ "settings": {
+  "adult_content": false,
+  "buying_allowed": true,
+  "buying_modes": [
+   "buy_it_now",
+   "auction"
+  ],
+  "catalog_domain": "MLC-BABY_BODYSUITS",
+  "coverage_areas": "not_allowed",
+  "currencies": [
+   "CLP",
+   "USD"
+  ],
+  "fragile": false,
+  "immediate_payment": "required",
+  "item_conditions": [
+   "new",
+   "not_specified",
+   "used"
+  ],
+  "items_reviews_allowed": false,
+  "listing_allowed": true,
+  "max_description_length": 50000,
+  "max_pictures_per_item": 12,
+  "max_pictures_per_item_var": 10,
+  "max_sub_title_length": 70,
+  "max_title_length": 60,
+  "max_variations_allowed": 100,
+  "maximum_price": null,
+  "maximum_price_currency": "CLP",
+  "minimum_price": 1100,
+  "minimum_price_currency": "CLP",
+  "mirror_category": "MLC10271",
+  "mirror_master_category": null,
+  "mirror_slave_categories": [
+   "MLC10271"
+  ],
+  "price": "required",
+  "reservation_allowed": "not_allowed",
+  "restrictions": [],
+  "rounded_address": false,
+  "seller_contact": "not_allowed",
+  "shipping_options": [
+   "custom",
+   "carrier"
+  ],
+  "shipping_profile": "optional",
+  "show_contact_information": false,
+  "simple_shipping": "optional",
+  "stock": "required",
+  "sub_vertical": null,
+  "subscribable": false,
+  "tags": [],
+  "vertical": null,
+  "vip_subdomain": "articulo",
+  "buyer_protection_programs": [
+   "delivered",
+   "undelivered"
+  ],
+  "status": "enabled"
+ }
+}

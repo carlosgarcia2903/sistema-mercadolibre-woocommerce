@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\File;
 
@@ -68,6 +69,70 @@ class MercadoLibreService
 
         $response->throw();
         return $response->json();
+    }
+
+    // ---- Publicación (catálogo de categorías e ítems) ----
+
+    const SITE_ID = 'MLC';
+
+    /** Categorías sugeridas para un texto de producto (domain_discovery). */
+    public function domainDiscovery(string $query, int $limit = 5): array
+    {
+        $response = $this->requestWithAutoRefresh(function () use ($query, $limit) {
+            return $this->client()->get($this->baseUrl . '/sites/' . self::SITE_ID . '/domain_discovery/search', [
+                'q' => $query,
+                'limit' => $limit,
+            ]);
+        });
+
+        $response->throw();
+        return $response->json() ?? [];
+    }
+
+    public function getCategory(string $categoryId): array
+    {
+        $response = $this->requestWithAutoRefresh(function () use ($categoryId) {
+            return $this->client()->get($this->baseUrl . '/categories/' . $categoryId);
+        });
+
+        $response->throw();
+        return $response->json() ?? [];
+    }
+
+    public function getCategoryAttributes(string $categoryId): array
+    {
+        $response = $this->requestWithAutoRefresh(function () use ($categoryId) {
+            return $this->client()->get($this->baseUrl . '/categories/' . $categoryId . '/attributes');
+        });
+
+        $response->throw();
+        return $response->json() ?? [];
+    }
+
+    // Los siguientes devuelven la Response sin lanzar: ML responde 400 con la lista
+    // de errores por campo y el llamador necesita leerla.
+
+    public function validateItem(array $body): Response
+    {
+        return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(30)->post($this->baseUrl . '/items/validate', $body));
+    }
+
+    public function createItem(array $body): Response
+    {
+        return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(60)->post($this->baseUrl . '/items', $body));
+    }
+
+    public function setItemDescription(string $itemId, string $plainText): Response
+    {
+        return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(30)->post(
+            $this->baseUrl . '/items/' . $itemId . '/description',
+            ['plain_text' => $plainText]
+        ));
+    }
+
+    public function updateItem(string $itemId, array $fields): Response
+    {
+        return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(30)->put($this->baseUrl . '/items/' . $itemId, $fields));
     }
 
     public function getShipmentLabel(int|string $shipmentId): ?string

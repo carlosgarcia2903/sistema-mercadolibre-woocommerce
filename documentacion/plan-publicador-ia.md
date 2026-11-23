@@ -145,7 +145,7 @@ Formato: **Objetivo · Entregables · Criterios de aceptación · Notas**. `[ ]`
 **Aceptación:** crear producto con 3 fotos y 2 tallas con stock; POS sin regresiones; `php artisan migrate` idempotente.
 **Notas:** actualizar `documentacion/deploy-sql/migraciones-idempotente.sql` para producción.
 
-### [ ] Fase 2 — Capa de canales (1–2 sesiones, Sonnet; revisión de diseño **Opus**)
+### [x] Fase 2 — Capa de canales (hecha 23-nov-2026) (1–2 sesiones, Sonnet; revisión de diseño **Opus**)
 **Objetivo:** una interfaz común y adaptadores, empezando por ML.
 **Entregables:**
 - Interfaz `App\Services\Channels\ChannelPublisher`: `categories()`, `attributes($categoryId)`, `validate(array $payload)`, `publish(array $payload)`, `updateStock($listing, $qty)`, `updatePrice($listing, $price)`, `status($listing)`.
@@ -286,3 +286,11 @@ Ejecutado con `php artisan publisher:probe` (solo lectura). Respuestas crudas en
 - Consecuencia para las herramientas del agente: `get_required_attributes` debe devolver los **ids de valores** permitidos (listas) y marcar los atributos fijos, para que Claude no invente valores.
 
 **Fase 1 — notas de implementación:** los productos maestros usan `products.source='catalogo'`; la unicidad de variantes pasó a `(product_id, size, color)` con `color=''` por defecto (migración probada en MySQL con datos previos, rollback incluido; el rollback falla si ya existen dos variantes con la misma talla y distinto color, por diseño). SQL idempotente para producción añadido y verificado dos veces sobre una base vacía. `channel_catalog_cache` existe como tabla; su modelo se crea en la Fase 2.
+
+**Fase 2 — notas de implementación y verificación en vivo (23-nov-2026):**
+- Contrato `App\Services\Channels\ChannelPublisher` (+ `ChannelResult`, `ChannelManager`, `CatalogCache`). Difiere del plan en dos nombres: `categories()` pasó a `suggestCategories($query)` + `categoryRules($id)` (el árbol de ML es enorme y se consulta por texto), y los métodos de escritura devuelven `ChannelResult` con errores/avisos ya en español. Paris queda fuera de `ChannelManager::CHANNELS`.
+- `MercadoLibrePublisher` + 5 métodos nuevos en `MercadoLibreService` (`domainDiscovery`, `getCategory`, `getCategoryAttributes`, `validateItem`, `createItem`, `setItemDescription`, `updateItem`). `MercadoLibreErrorTranslator` traduce los `cause[]` reales de ML. Falabella y sitio son stubs que lanzan `ChannelNotImplementedException`.
+- **Comprobado contra la API real** (solo lectura + `/items/validate`, sin publicar): sugerencia de categoría, reglas, 75 atributos (16 editables; obligatorios BRAND, MODEL, COLOR, SIZE, GENDER) y un payload con `family_name`, `GENDER` por `value_id 371795` y `EMPTY_GTIN_REASON` por `value_id 17055160` **ya no da errores de atributos**. El único error fue la foto de prueba inexistente: **`validate` sí verifica que la foto exista en ML**, así que se debe validar con URLs reales y públicas (requisito de `storage:link` + dominio accesible).
+- Aviso real de la cuenta: «User has not mode me1» (el vendedor no tiene activado Mercado Envíos 1 para estas publicaciones). Revisar la configuración de envíos de la cuenta antes de publicar en serio.
+- Sin verificar en vivo (se usan por conocimiento previo de la API): `POST /items` real, `POST /items/{id}/description` (`plain_text`), `PUT /items/{id}` para stock/precio. Se verifican en la primera publicación de prueba (Fase 5).
+- Los tests no pueden simular un 401: el cliente reaccionaría renovando el token y escribiéndolo en el `.env` real.

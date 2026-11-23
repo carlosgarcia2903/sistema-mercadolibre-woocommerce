@@ -1,0 +1,37 @@
+{
+ "cause": [
+  {
+   "department": "structured-data",
+   "cause_id": 3510,
+   "type": "error",
+   "code": "invalid.item.attribute.values",
+   "references": [
+    "item.name"
+   ],
+   "message": "Attribute [GENDER] is not valid, item values [(null:Sin género)]"
+  },
+  {
+   "department": "structured-data",
+   "cause_id": 3510,
+   "type": "error",
+   "code": "invalid.item.attribute.values",
+   "references": [
+    "item.name"
+   ],
+   "message": "Attribute [EMPTY_GTIN_REASON] is not valid, item values [(null:El producto no tiene código)]"
+  },
+  {
+   "department": "items",
+   "cause_id": 301,
+   "type": "warning",
+   "code": "item.attributes.dropped",
+   "references": [
+    "item.attributes"
+   ],
+   "message": "Value of attribute GENDER was dropped by category fixed-value (371795 - Bebés)."
+  }
+ ],
+ "message": "Validation error",
+ "error": "validation_error",
+ "status": 400
+}
