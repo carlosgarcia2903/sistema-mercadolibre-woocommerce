@@ -560,6 +560,126 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_10_28_120000_add_refunds_and_ml_claims' AS migration, 9 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-23: catálogo maestro (publicador multicanal) — fase 1
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'brand');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `brand` VARCHAR(255) NULL AFTER `name`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'material');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `material` VARCHAR(255) NULL AFTER `brand`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'gender');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `gender` VARCHAR(30) NULL AFTER `material`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'age_group');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `age_group` VARCHAR(30) NULL AFTER `gender`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'status');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `status` VARCHAR(20) NOT NULL DEFAULT ''active'' AFTER `age_group`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'seo_title');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `seo_title` VARCHAR(255) NULL AFTER `status`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'seo_description');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `seo_description` VARCHAR(320) NULL AFTER `seo_title`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'slug');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `slug` VARCHAR(255) NULL AFTER `seo_description`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'attributes');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD COLUMN `attributes` JSON NULL AFTER `slug`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND INDEX_NAME = 'products_slug_unique');
+SET @q := IF(@c = 0, 'ALTER TABLE `products` ADD UNIQUE `products_slug_unique` (`slug`)', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_variants' AND COLUMN_NAME = 'color');
+SET @q := IF(@c = 0, 'ALTER TABLE `product_variants` ADD COLUMN `color` VARCHAR(60) NOT NULL DEFAULT '''' AFTER `size`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_variants' AND COLUMN_NAME = 'stock');
+SET @q := IF(@c = 0, 'ALTER TABLE `product_variants` ADD COLUMN `stock` INT NOT NULL DEFAULT 0 AFTER `wholesale_price`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_variants' AND COLUMN_NAME = 'ean');
+SET @q := IF(@c = 0, 'ALTER TABLE `product_variants` ADD COLUMN `ean` VARCHAR(20) NULL AFTER `sku`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- El índice nuevo se crea antes de borrar el viejo (product_id tiene una FK que necesita un índice).
+SET @c := (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_variants' AND INDEX_NAME = 'product_variants_product_size_color_unique');
+SET @q := IF(@c = 0, 'ALTER TABLE `product_variants` ADD UNIQUE `product_variants_product_size_color_unique` (`product_id`, `size`, `color`)', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_variants' AND INDEX_NAME = 'product_variants_product_id_size_unique');
+SET @q := IF(@c > 0, 'ALTER TABLE `product_variants` DROP INDEX `product_variants_product_id_size_unique`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+CREATE TABLE IF NOT EXISTS `product_images` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `path` VARCHAR(255) NOT NULL,
+  `sort_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `alt_text` VARCHAR(255) NULL,
+  `width` INT UNSIGNED NULL,
+  `height` INT UNSIGNED NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  KEY `product_images_product_id_sort_order_index` (`product_id`,`sort_order`),
+  CONSTRAINT `product_images_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `channel_listings` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `variant_id` BIGINT UNSIGNED NULL,
+  `platform` VARCHAR(20) NOT NULL,
+  `external_id` VARCHAR(255) NULL,
+  `external_url` VARCHAR(255) NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+  `last_payload` JSON NULL,
+  `last_error` TEXT NULL,
+  `published_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  KEY `channel_listings_product_id_platform_index` (`product_id`,`platform`),
+  UNIQUE KEY `channel_listings_platform_external_id_unique` (`platform`,`external_id`),
+  CONSTRAINT `channel_listings_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `channel_listings_variant_id_foreign` FOREIGN KEY (`variant_id`) REFERENCES `product_variants` (`id`) ON DELETE SET NULL
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `channel_catalog_cache` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `platform` VARCHAR(20) NOT NULL,
+  `kind` VARCHAR(20) NOT NULL,
+  `key` VARCHAR(100) NOT NULL,
+  `data` JSON NOT NULL,
+  `fetched_at` TIMESTAMP NOT NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `channel_catalog_cache_platform_kind_key_unique` (`platform`,`kind`,`key`)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_23_120000_add_catalog_fields_to_products_table' AS migration, 10 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_23_120100_add_color_stock_to_product_variants_table' AS migration, 10 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_23_120200_create_product_images_table' AS migration, 10 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_23_120300_create_channel_listings_table' AS migration, 10 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_23_120400_create_channel_catalog_cache_table' AS migration, 10 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

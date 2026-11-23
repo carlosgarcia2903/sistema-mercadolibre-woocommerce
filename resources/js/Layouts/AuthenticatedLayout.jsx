@@ -48,6 +48,9 @@ export default function AuthenticatedLayout({ header, children }) {
                             <NavLink href={route('products.index')} active={route().current('products.index')}>
                                 Productos
                             </NavLink>
+                            <NavLink href={route('catalog.index')} active={route().current('catalog.index')}>
+                                Catálogo
+                            </NavLink>
                             <OrdersMenu />
                             <NavLink href={route('claims.index')} active={route().current('claims.index')}>
                                 <span className="flex w-full items-center justify-between">
@@ -153,6 +156,9 @@ export default function AuthenticatedLayout({ header, children }) {
                             <div className="space-y-1 py-2">
                                 <ResponsiveNavLink href={route('dashboard')} active={route().current('dashboard')}>
                                     Dashboard
+                                </ResponsiveNavLink>
+                                <ResponsiveNavLink href={route('catalog.index')} active={route().current('catalog.index')}>
+                                    Catálogo
                                 </ResponsiveNavLink>
                                 <ResponsiveNavLink href={route('products.index')} active={route().current('products.index')}>
                                     Productos

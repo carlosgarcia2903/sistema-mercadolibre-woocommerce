@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MercadoLibreAuthController;
 use App\Http\Controllers\MlPdfsController;
 use App\Http\Controllers\OrdersController;
@@ -112,6 +113,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/products/{product}/variants/reorder', [PosController::class, 'reorderVariants'])->name('pos.variants.reorder');
     Route::patch('/pos/variants/{variant}', [PosController::class, 'updateVariant'])->name('pos.variants.update');
     Route::delete('/pos/variants/{variant}', [PosController::class, 'destroyVariant'])->name('pos.variants.destroy');
+    Route::get('/catalogo', [CatalogController::class, 'index'])->name('catalog.index');
+    Route::post('/catalogo/products', [CatalogController::class, 'store'])->name('catalog.products.store');
+    Route::patch('/catalogo/products/{product}', [CatalogController::class, 'update'])->name('catalog.products.update');
+    Route::delete('/catalogo/products/{product}', [CatalogController::class, 'destroy'])->name('catalog.products.destroy');
+    Route::post('/catalogo/products/{product}/images', [CatalogController::class, 'storeImages'])->name('catalog.images.store');
+    Route::post('/catalogo/products/{product}/images/reorder', [CatalogController::class, 'reorderImages'])->name('catalog.images.reorder');
+    Route::patch('/catalogo/images/{image}', [CatalogController::class, 'updateImage'])->name('catalog.images.update');
+    Route::delete('/catalogo/images/{image}', [CatalogController::class, 'destroyImage'])->name('catalog.images.destroy');
+    Route::post('/catalogo/products/{product}/variants', [CatalogController::class, 'storeVariant'])->name('catalog.variants.store');
+    Route::patch('/catalogo/variants/{variant}', [CatalogController::class, 'updateVariant'])->name('catalog.variants.update');
+    Route::delete('/catalogo/variants/{variant}', [CatalogController::class, 'destroyVariant'])->name('catalog.variants.destroy');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

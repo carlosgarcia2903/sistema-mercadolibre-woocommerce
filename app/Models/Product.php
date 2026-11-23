@@ -6,15 +6,31 @@ use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
 {
+    // Productos del catálogo maestro (Catálogo → publicador multicanal).
+    const SOURCE_CATALOG = 'catalogo';
+
     protected $fillable = [
         'sku',
         'name',
+        'brand',
+        'material',
+        'gender',
+        'age_group',
+        'status',
+        'seo_title',
+        'seo_description',
+        'slug',
+        'attributes',
         'description',
         'image_path',
         'price',
         'stock',
         'source',
         'source_id',
+    ];
+
+    protected $casts = [
+        'attributes' => 'array',
     ];
 
     public function sales()
@@ -25,5 +41,20 @@ class Product extends Model
     public function variants()
     {
         return $this->hasMany(ProductVariant::class);
+    }
+
+    public function images()
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function listings()
+    {
+        return $this->hasMany(ChannelListing::class);
+    }
+
+    public function scopeCatalog($query)
+    {
+        return $query->where('source', self::SOURCE_CATALOG);
     }
 }

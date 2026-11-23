@@ -133,7 +133,7 @@ Formato: **Objetivo · Entregables · Criterios de aceptación · Notas**. `[ ]`
 **Aceptación:** documento de hallazgos con payloads de ejemplo válidos para ML y Falabella; lista cerrada de campos obligatorios por canal para ropa de bebé.
 **Notas:** ninguna llamada de escritura real en esta fase salvo `validate`.
 
-### [ ] Fase 1 — Catálogo maestro (1–2 sesiones, Sonnet)
+### [x] Fase 1 — Catálogo maestro (hecha 23-nov-2026) (1–2 sesiones, Sonnet)
 **Objetivo:** modelo de datos único para todos los canales, sin romper el POS.
 **Entregables:**
 - Migraciones del §2.1 (alter de `products`, `product_variants`; nuevas `product_images`, `channel_listings`, `channel_catalog_cache`). Migración de la unique key `(product_id, size)` → `(product_id, size, color)` probada contra datos existentes del POS (color null permitido; recordar que en MySQL NULL no choca en unique).
@@ -284,3 +284,5 @@ Ejecutado con `php artisan publisher:probe` (solo lectura). Respuestas crudas en
 - Atributos obligatorios: `BRAND`, `MODEL`, `COLOR`, `SIZE`, `GENDER` (valor fijo por la categoría: "Bebés", el valor "Sin género" se descarta) y `GTIN` o, si no hay código de barras, `EMPTY_GTIN_REASON` (con el **id** de un valor de la lista, no texto libre: el texto "El producto no tiene código" se rechazó). Opcionales útiles para calidad/SEO: `BABY_BODYSUIT_MATERIAL`, `SLEEVE_TYPE`, `LEG_TYPE`, `BABY_BODYSUITS_NUMBER_BY_PACK`, `CHARACTER`, `FABRIC_DESIGN`, `COMPOSITION`.
 - Pendiente de confirmar: guía de tallas (no apareció como atributo obligatorio en esta categoría), y la validación con fotos reales (se usó una URL falsa y no hubo error de imagen en `validate`; se comprobará al publicar la primera vez).
 - Consecuencia para las herramientas del agente: `get_required_attributes` debe devolver los **ids de valores** permitidos (listas) y marcar los atributos fijos, para que Claude no invente valores.
+
+**Fase 1 — notas de implementación:** los productos maestros usan `products.source='catalogo'`; la unicidad de variantes pasó a `(product_id, size, color)` con `color=''` por defecto (migración probada en MySQL con datos previos, rollback incluido; el rollback falla si ya existen dos variantes con la misma talla y distinto color, por diseño). SQL idempotente para producción añadido y verificado dos veces sobre una base vacía. `channel_catalog_cache` existe como tabla; su modelo se crea en la Fase 2.

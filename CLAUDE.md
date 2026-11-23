@@ -177,6 +177,7 @@ GET  /rentabilidad              → Dashboard de rentabilidad
 PATCH /variants/{variant}/cost  → Guarda cost_price de una variante
 GET  /ml-pdfs/{mlPdf}/download  → Descarga PDF de etiqueta (usada desde la tabla de Órdenes)
 GET  /reports/inventory         → Inventario con edición de costos
+GET  /catalogo                  → Catálogo maestro: productos, fotos y variantes con stock
 GET  /pos                       → Venta en Tienda: grilla de productos + carrito
 POST /pos/checkout               → Cobra el carrito y genera Order (platform='presencial')
 POST /pos/products               → Crea un producto del catálogo presencial
@@ -382,6 +383,16 @@ Pantalla (`/pos`, [`PosController`](app/Http/Controllers/PosController.php) → 
 > **Fuera de alcance (v1):** no se descuenta stock (no hay columna de stock por talla, solo `products.stock` a nivel de producto general, no aplica a POS), no se registra método de pago, no hay boleta/comprobante imprimible.
 
 ---
+
+## Módulo: Catálogo maestro (base del publicador multicanal)
+
+Pantalla `/catalogo` ([`CatalogController`](app/Http/Controllers/CatalogController.php) → [`Catalogo/Index.jsx`](resources/js/Pages/Catalogo/Index.jsx)). Es la fuente de verdad de los productos que se publicarán en el sitio nuevo, Mercado Libre y Falabella (plan completo en [`documentacion/plan-publicador-ia.md`](documentacion/plan-publicador-ia.md)). Los productos del catálogo tienen `products.source = 'catalogo'` (constante `Product::SOURCE_CATALOG`, scope `Product::catalog()`); **no** mezcla los sincronizados desde WooCommerce/ML ni los del POS.
+
+- **Producto:** nombre, marca, material, género, edad, estado (`draft/active/archived`), descripción y SEO (`seo_title`, `seo_description`, `slug` único autogenerado).
+- **Variantes:** talla + color (cada combinación es una variante) con SKU, código de barras (`ean`), precio y **stock** (`product_variants.stock`). La clave única es `(product_id, size, color)`; `color` es `''` (no null) cuando no aplica, para que el POS conserve el comportamiento anterior de `(product_id, size)`. El costo se sigue ingresando en `/inventario`. Aún **no** se descuenta stock por ventas (Fase 9 del plan).
+- **Fotos** (`product_images`): [`ImageService`](app/Services/ImageService.php) exige mínimo 500x500 px, reduce a máximo 2000 px, corrige la rotación EXIF, quita metadatos y guarda siempre JPG en `storage/app/public/catalog/{product_id}/` (límites de Falabella; máx. 12 por producto, ver `config/catalog.php`). Arrastrables; la primera es la principal. Requiere `php artisan storage:link` y que `public/storage` sea accesible por HTTPS (los canales descargan las fotos desde ahí).
+- **Tablas preparadas para fases siguientes:** `channel_listings` (estado de publicación por variante y canal) y `channel_catalog_cache` (categorías/atributos de cada canal).
+- **Exploración de APIs:** `php artisan publisher:probe {ml|falabella}` (solo lectura/validación) guarda respuestas crudas en `storage/app/private/probes/`. No renueva el token de ML a propósito.
 
 ## Módulo: Facturación (RCV del SII vía SimpleAPI)
 
