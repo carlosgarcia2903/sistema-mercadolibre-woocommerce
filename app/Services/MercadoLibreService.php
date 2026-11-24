@@ -122,6 +122,19 @@ class MercadoLibreService
         return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(60)->post($this->baseUrl . '/items', $body));
     }
 
+    /**
+     * Sube una foto a ML (sirve cuando el sistema no tiene una URL pública que ML pueda
+     * descargar, p. ej. en local). Devuelve el JSON con el `id` de la foto para usarlo en
+     * `pictures: [{id}]`. Endpoint documentado por ML; su respuesta exacta se confirma en
+     * la primera publicación real.
+     */
+    public function uploadPicture(string $binary, string $filename = 'foto.jpg'): Response
+    {
+        return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(60)
+            ->attach('file', $binary, $filename)
+            ->post($this->baseUrl . '/pictures/items/upload'));
+    }
+
     public function setItemDescription(string $itemId, string $plainText): Response
     {
         return $this->requestWithAutoRefresh(fn () => $this->client()->timeout(30)->post(

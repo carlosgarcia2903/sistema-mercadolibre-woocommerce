@@ -2,6 +2,7 @@
 
 namespace App\Services\Publisher;
 
+use App\Models\ChannelListing;
 use App\Models\ListingDraft;
 use App\Models\PublisherConversation;
 use App\Models\PublisherMessage;
@@ -42,7 +43,7 @@ class ConversationPresenter
         [$messages, $activity] = $this->messages($c);
 
         $latest = $c->drafts()->reorder('version', 'desc')->first();
-        $draftKey = $latest ? $latest->id . ':' . $latest->payload_hash . ':' . $latest->status : null;
+        $draftKey = $latest ? $latest->id . ':' . $latest->payload_hash . ':' . $latest->status . ':' . $this->publishSignature($c, $latest) : null;
 
         return [
             'id' => $c->id,
@@ -56,6 +57,17 @@ class ConversationPresenter
             'draft' => $latest && $draftKey !== $knownDraftKey ? $this->draft($c, $latest) : null,
             'images' => $this->images($c),
         ];
+    }
+
+    /** Cambia cuando avanza una publicación, para que el polling reenvíe el borrador. */
+    protected function publishSignature(PublisherConversation $c, ListingDraft $d): string
+    {
+        $listings = $c->product_id
+            ? ChannelListing::where('product_id', $c->product_id)->orderBy('id')->get(['id', 'status', 'external_id'])
+                ->map(fn ($l) => "{$l->id}{$l->status}{$l->external_id}")->implode(',')
+            : '';
+
+        return md5(json_encode($d->publish_state) . $listings);
     }
 
     /** @return array{0: array, 1: string[]} mensajes visibles y herramientas del turno en curso */
@@ -118,11 +130,33 @@ class ConversationPresenter
             'payload' => $payload,
             'validation' => $grouped,
             'approvable' => !$hasErrors && $d->status !== 'approved',
+            'can_publish' => $d->status === 'approved' && ListingDraft::hashOf($payload) === $d->payload_hash,
+            'publish' => $d->publish_state ?? new \stdClass(),
+            'listings' => $this->listings($c),
             'mercadolibre' => $this->mercadoLibreContext($payload),
             'versions' => $c->drafts()->reorder('version', 'desc')->get(['id', 'version', 'source', 'status', 'created_at'])
                 ->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'source' => $v->source, 'status' => $v->status, 'created_at' => $v->created_at->toIso8601String()])
                 ->all(),
         ];
+    }
+
+    /** Publicaciones reales del producto en cada canal (una por variante). */
+    protected function listings(PublisherConversation $c): array
+    {
+        if (!$c->product_id) {
+            return [];
+        }
+
+        return ChannelListing::where('product_id', $c->product_id)->with('variant')->orderBy('id')->get()
+            ->map(fn ($l) => [
+                'id' => $l->id,
+                'platform' => $l->platform,
+                'variant' => $l->variant ? trim(implode(' / ', array_filter([$l->variant->size, $l->variant->color]))) ?: 'Única' : 'Producto',
+                'status' => $l->status,
+                'external_id' => $l->external_id,
+                'url' => $l->external_url,
+                'error' => $l->last_error,
+            ])->all();
     }
 
     /** Regla de la categoría y definición de los atributos que usa el borrador (para editar con listas reales). */

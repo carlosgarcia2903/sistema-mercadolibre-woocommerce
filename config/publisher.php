@@ -14,6 +14,10 @@ return [
     // cron de schedule:run), `after_response` (en el mismo proceso, tras responder) o `sync`.
     'run_mode' => env('PUBLISHER_RUN_MODE', 'queue'),
 
+    // Fotos hacia Mercado Libre: `url` (ML las descarga; exige APP_URL pública), `upload`
+    // (se suben a ML; sirve en local) o `auto` (según APP_URL).
+    'ml_picture_mode' => env('PUBLISHER_ML_PICTURE_MODE', 'auto'),
+
     // Tope de vueltas modelo→herramientas por turno del chat.
     'max_iterations' => (int) env('PUBLISHER_MAX_TOOL_ITERATIONS', 8),
 

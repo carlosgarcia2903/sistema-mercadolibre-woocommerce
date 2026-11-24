@@ -179,7 +179,7 @@ Formato: **Objetivo · Entregables · Criterios de aceptación · Notas**. `[ ]`
 - Entrada de menú "Publicador IA".
 **Aceptación:** flujo completo hasta "aprobado" con un producto real y fotos, sin publicar; el borrador editado a mano invalida la aprobación previa.
 
-### [ ] Fase 5 — Publicación real en Mercado Libre (1 sesión, Sonnet; **revisión Opus** antes de producción)
+### [x] Fase 5 — Publicación real en Mercado Libre (construida 26-nov-2026; falta la primera publicación real de prueba) (1 sesión, Sonnet; **revisión Opus** antes de producción)
 **Objetivo:** primer canal de punta a punta.
 **Entregables:**
 - Job `PublishToChannel` (cola) que: re-valida con `POST /items/validate`, publica, sube descripción, guarda `channel_listings` (`external_id`, `external_url`), maneja errores por campo y deja el estado `failed` con mensaje legible; **idempotente** (no duplica si ya existe `external_id`).
@@ -307,3 +307,10 @@ Ejecutado con `php artisan publisher:probe` (solo lectura). Respuestas crudas en
 - Edición: guardar crea la versión `manual` siguiente (o actualiza la misma si ya es manual y sigue en borrador); una versión de Claude o aprobada nunca se pisa. `listing_drafts.source` y `seen_by_ai` (migración `2026_11_25_120000`, con SQL idempotente) permiten avisar a Claude de las ediciones.
 - Seguridad: el HTML del sitio lo escribe la IA → validación en PHP (sin script/style/iframe/on*) + re-saneo en el navegador con lista de etiquetas sin atributos (`sanitizeHtml`).
 - Tests: 20 nuevos de backend (`PublisherControllerTest`). **Pendiente:** revisión visual en el navegador y una conversación real con Claude (requiere `ANTHROPIC_API_KEY`).
+
+**Fase 5 — notas de implementación (26-nov-2026):**
+- Piezas: `CatalogMaterializer`, `MlItemBuilder`, `MlPictureResolver`, `DraftPublisher`, job `PublishDraft`, endpoint `publisher.drafts.publish`, `listing_drafts.publish_state` (migración `2026_11_26`, con SQL idempotente) y, en la pantalla, botón *Publicar en Mercado Libre* con confirmación, estado y lista de publicaciones por variante con enlace.
+- Seguridad de la publicación: solo borradores `approved` con hash intacto; se valida TODO antes de crear el primer ítem; una variante rechazada detiene todo; idempotente por variante; sin reintentos automáticos del job; un segundo clic mientras publica responde 409; editar después de aprobar crea otra versión que debe aprobarse otra vez.
+- Decisiones: el producto queda en `draft` en el catálogo (el sitio solo mostrará `active`, Fase 6); stock obligatorio (≥1) por variante; fotos de la conversación → catálogo (mínimo 500 px, si no, bloquea con un mensaje claro y no deja nada creado); no se envía `shipping` (se respeta la configuración de la cuenta; ML ya avisó que la cuenta no tiene Mercado Envíos 1 activado).
+- **Sin verificar contra Mercado Libre real** (se probó con respuestas simuladas): `POST /items` real con `family_name` y fotos por `id`, la subida `POST /pictures/items/upload` (forma de la respuesta), `POST /items/{id}/description`. Se confirman en la primera publicación real de prueba, que se hará solo con la autorización explícita del usuario (producto de bajo riesgo, precio y stock indicados por él) y se pausará/cerrará después.
+- Tests: 19 nuevos (`PublishToMercadoLibreTest`) que cubren materialización, cuerpos de ítem, fotos (URL y subida), bloqueos, validación previa, fallo parcial con reintento, idempotencia, job y endpoint.

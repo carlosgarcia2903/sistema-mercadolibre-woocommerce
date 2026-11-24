@@ -753,6 +753,15 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_25_120000_add_source_to_listing_drafts_table' AS migration, 12 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-26: estado de publicación por canal en los borradores — fase 5
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'listing_drafts' AND COLUMN_NAME = 'publish_state');
+SET @q := IF(@c = 0, 'ALTER TABLE `listing_drafts` ADD COLUMN `publish_state` JSON NULL AFTER `payload_hash`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_26_120000_add_publish_state_to_listing_drafts_table' AS migration, 13 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

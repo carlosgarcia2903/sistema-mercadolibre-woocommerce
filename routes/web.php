@@ -133,6 +133,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/publicador/conversations/{conversation}/messages', [PublisherController::class, 'send'])->middleware('throttle:30,1')->name('publisher.send');
     Route::patch('/publicador/drafts/{draft}', [PublisherController::class, 'updateDraft'])->name('publisher.drafts.update');
     Route::post('/publicador/drafts/{draft}/approve', [PublisherController::class, 'approve'])->name('publisher.drafts.approve');
+    Route::post('/publicador/drafts/{draft}/publish', [PublisherController::class, 'publish'])->middleware('throttle:10,1')->name('publisher.drafts.publish');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

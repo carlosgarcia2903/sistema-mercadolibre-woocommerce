@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\PublishDraft;
 use App\Jobs\RunPublisherTurn;
 use App\Models\ListingDraft;
 use App\Models\PublisherConversation;
 use App\Services\ImageService;
 use App\Services\Publisher\ConversationPresenter;
+use App\Services\Publisher\DraftPublisher;
 use App\Services\Publisher\DraftValidator;
 use App\Services\Publisher\PublisherAgent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class PublisherController extends Controller
@@ -159,6 +162,39 @@ class PublisherController extends Controller
             // El hash congela lo aprobado: la publicación (Fase 5) exige que siga coincidiendo.
             'payload_hash' => ListingDraft::hashOf($draft->payload),
         ]);
+
+        return response()->json($this->presenter->full($conversation->fresh()));
+    }
+
+    /**
+     * Publica el borrador aprobado en un canal. Es lo único que crea publicaciones reales y
+     * solo se llega aquí con el botón del usuario: el agente de IA no tiene forma de llamarlo.
+     */
+    public function publish(Request $request, ListingDraft $draft): JsonResponse
+    {
+        $data = $request->validate(['channel' => ['required', Rule::in(DraftPublisher::PLATFORMS)]]);
+        $channel = $data['channel'];
+        $conversation = $draft->conversation;
+
+        abort_if($this->isRunning($conversation), 409, 'Claude está trabajando; espera a que termine.');
+        $this->ensureLatest($draft);
+
+        if ($draft->status !== 'approved' || ListingDraft::hashOf($draft->payload) !== $draft->payload_hash) {
+            return response()->json(['message' => 'El borrador debe estar aprobado y sin cambios para publicarlo.'], 422);
+        }
+
+        $state = $draft->publishState($channel);
+        if (($state['state'] ?? null) === 'running' && now()->parse($state['at'])->gt(now()->subMinutes(self::STALE_RUNNING_MINUTES * 2))) {
+            return response()->json(['message' => 'Ya hay una publicación en curso en este canal.'], 409);
+        }
+
+        $draft->setPublishState($channel, 'running');
+
+        match (config('publisher.run_mode')) {
+            'after_response' => PublishDraft::dispatchAfterResponse($draft->id, $channel),
+            'sync' => PublishDraft::dispatchSync($draft->id, $channel),
+            default => PublishDraft::dispatch($draft->id, $channel),
+        };
 
         return response()->json($this->presenter->full($conversation->fresh()));
     }

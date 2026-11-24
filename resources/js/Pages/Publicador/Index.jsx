@@ -61,8 +61,9 @@ export default function Index({ conversations, activeId: initialActive, options 
 
     // Mientras Claude trabaja se consulta cada 2 s solo lo nuevo (mensajes y borrador si cambió).
     const running = data?.state === 'running';
+    const publishing = draft?.publish?.mercadolibre?.state === 'running';
     useEffect(() => {
-        if (!running || !data?.id) return;
+        if (!(running || publishing) || !data?.id) return;
         const id = data.id;
         const timer = setInterval(async () => {
             const cur = dataRef.current;
@@ -82,7 +83,7 @@ export default function Index({ conversations, activeId: initialActive, options 
             }
         }, 2000);
         return () => clearInterval(timer);
-    }, [running, data?.id]);
+    }, [running, publishing, data?.id]);
 
     async function send(text, files, setError) {
         setSending(true);

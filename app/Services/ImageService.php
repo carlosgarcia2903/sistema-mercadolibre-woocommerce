@@ -105,6 +105,37 @@ class ImageService
         return $path;
     }
 
+    /**
+     * Pasa una foto del chat al catálogo del producto. Aquí sí rige el mínimo de los
+     * canales (500 px): una foto chica sirvió para que Claude mirara, pero no se publica.
+     */
+    public function adoptChatImage(Product $product, string $path): ProductImage
+    {
+        $cfg = config('catalog.images');
+        $raw = $this->disk()->get($path);
+        $info = @getimagesizefromstring($raw);
+
+        if (!$info) {
+            $this->fail('No se pudo leer una de las fotos de la conversación.');
+        }
+        if (min($info[0], $info[1]) < $cfg['min_side']) {
+            $this->fail("Una foto mide {$info[0]}x{$info[1]} px; para publicar se necesitan al menos {$cfg['min_side']}x{$cfg['min_side']}. Sube una de mejor calidad en el chat.");
+        }
+        if ($product->images()->count() >= $cfg['max_per_product']) {
+            $this->fail("Máximo {$cfg['max_per_product']} fotos por producto.");
+        }
+
+        $target = "catalog/{$product->id}/" . Str::uuid() . '.jpg';
+        $this->disk()->put($target, $raw, 'public');
+
+        return $product->images()->create([
+            'path' => $target,
+            'sort_order' => (int) $product->images()->max('sort_order') + 1,
+            'width' => $info[0],
+            'height' => $info[1],
+        ]);
+    }
+
     public function delete(ProductImage $image): void
     {
         $this->disk()->delete($image->path);
