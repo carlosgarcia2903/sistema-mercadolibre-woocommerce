@@ -78,8 +78,13 @@ class MercadoLibrePublisherTest extends TestCase
         $this->assertTrue($attrs['GTIN']['conditional_required']);
         $this->assertFalse($attrs['GTIN']['required']);
 
-        $this->assertFalse($attrs['SELLER_SKU']['editable']);
+        // read_only = lo fija ML; hidden solo significa «no se muestra por defecto» y sí se envía.
+        $this->assertFalse($attrs['PACKAGE_HEIGHT']['editable']);
+        $this->assertFalse($attrs['AGE_GROUP']['editable']);
+        $this->assertTrue($attrs['EMPTY_GTIN_REASON']['editable']);
+        $this->assertTrue($attrs['EMPTY_GTIN_REASON']['hidden']);
         $this->assertTrue($attrs['BRAND']['editable']);
+        $this->assertFalse($attrs['BRAND']['hidden']);
     }
 
     public function test_attributes_are_cached_between_calls(): void

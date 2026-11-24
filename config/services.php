@@ -62,6 +62,10 @@ return [
         'api_key' => env('PARIS_API_KEY'),
     ],
 
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+    ],
+
     'simpleapi' => [
         'url' => env('SIMPLEAPI_URL', 'https://servicios.simpleapi.cl'),
         'api_key' => env('SIMPLEAPI_KEY'),

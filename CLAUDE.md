@@ -332,6 +332,11 @@ FALABELLA_API_KEY=          # API key (secreto de la firma HMAC)
 PARIS_URL=https://api-developers.ecomm.cencosud.com
 PARIS_API_KEY=               # se genera en Mi Cuenta → Integraciones
 
+# Publicador IA (Claude)
+ANTHROPIC_API_KEY=            # clave de console.anthropic.com
+ANTHROPIC_MODEL=claude-opus-5-5
+PUBLISHER_DAILY_BUDGET_USD=5
+
 # Email
 MAIL_MAILER=smtp
 MAIL_HOST=
@@ -393,6 +398,7 @@ Pantalla `/catalogo` ([`CatalogController`](app/Http/Controllers/CatalogControll
 - **Fotos** (`product_images`): [`ImageService`](app/Services/ImageService.php) exige mínimo 500x500 px, reduce a máximo 2000 px, corrige la rotación EXIF, quita metadatos y guarda siempre JPG en `storage/app/public/catalog/{product_id}/` (límites de Falabella; máx. 12 por producto, ver `config/catalog.php`). Arrastrables; la primera es la principal. Requiere `php artisan storage:link` y que `public/storage` sea accesible por HTTPS (los canales descargan las fotos desde ahí).
 - **Tablas preparadas para fases siguientes:** `channel_listings` (estado de publicación por variante y canal) y `channel_catalog_cache` (categorías/atributos de cada canal).
 - **Capa de canales** (`app/Services/Channels`): interfaz `ChannelPublisher` (sugerir categoría, atributos, validar, publicar, stock, precio, estado) con adaptador `MercadoLibrePublisher` y stubs de Falabella/sitio; `ChannelManager::for('mercadolibre')`. En Mercado Libre Chile cada talla+color es un ítem propio con `family_name` (no admite `variations`). Catálogos de categorías/atributos cacheados en `channel_catalog_cache`.
+- **Motor de IA** (`app/Services/Publisher`, Fase 3 del plan): `PublisherAgent` corre el bucle de herramientas con Claude (SDK `anthropic-ai/sdk`, modelo `ANTHROPIC_MODEL`, por defecto `claude-opus-5-5`) y guarda cada mensaje de la API tal cual en `publisher_messages` (de solo agregado, para no invalidar los bloques `thinking`). Herramientas: `find_similar_products`, `suggest_category`, `get_required_attributes`, `check_title` y `save_draft` (única salida: guarda una versión en `listing_drafts` tras validarla con `DraftValidator` contra las reglas reales de cada canal). **No existe herramienta de publicar**: eso será solo el botón del usuario tras aprobar. `RunPublisherTurn` ejecuta cada turno en cola (reintenta errores transitorios de la API; tope diario y por conversación en `BudgetGuard`). Prueba por consola: `php artisan publisher:try "texto" --image=foto.jpg --show-draft` (gasta créditos). Requiere `ANTHROPIC_API_KEY` en el `.env`; configuración en `config/publisher.php`.
 - **Exploración de APIs:** `php artisan publisher:probe {ml|falabella}` (solo lectura/validación) guarda respuestas crudas en `storage/app/private/probes/`. No renueva el token de ML a propósito.
 
 ## Módulo: Facturación (RCV del SII vía SimpleAPI)

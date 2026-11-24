@@ -52,7 +52,8 @@ class MercadoLibrePublisher implements ChannelPublisher
         return collect($raw)->map(function ($a) {
             $tags = array_keys(array_filter((array) ($a['tags'] ?? [])));
             $has = fn (string $t) => in_array($t, $tags, true);
-            $hidden = $has('hidden') || $has('read_only');
+            // `read_only` = lo fija ML y no se puede enviar. `hidden` solo significa que la
+            // interfaz de ML no lo muestra por defecto (ej. EMPTY_GTIN_REASON, SELLER_SKU): sí se envía.
 
             return [
                 'id' => (string) $a['id'],
@@ -61,7 +62,8 @@ class MercadoLibrePublisher implements ChannelPublisher
                 'required' => $has('required'),
                 'conditional_required' => $has('conditional_required'),
                 'fixed' => $has('fixed'),
-                'editable' => !$hidden,
+                'editable' => !$has('read_only'),
+                'hidden' => $has('hidden'),
                 'allow_variations' => $has('allow_variations'),
                 'max_length' => isset($a['value_max_length']) ? (int) $a['value_max_length'] : null,
                 'values' => collect($a['values'] ?? [])

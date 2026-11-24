@@ -12,7 +12,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Sin clave no se construye el cliente: el chat muestra un mensaje claro.
+        $this->app->singleton(\Anthropic\Client::class, function () {
+            $key = trim((string) config('services.anthropic.key'));
+
+            if ($key === '') {
+                throw new \App\Services\Publisher\MissingApiKeyException();
+            }
+
+            return new \Anthropic\Client(apiKey: $key);
+        });
     }
 
     /**

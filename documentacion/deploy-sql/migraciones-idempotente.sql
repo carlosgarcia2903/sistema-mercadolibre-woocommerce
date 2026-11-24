@@ -680,6 +680,66 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_23_120400_create_channel_catalog_cache_table' AS migration, 10 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-24: publicador IA (conversaciones, mensajes y borradores) — fase 3
+CREATE TABLE IF NOT EXISTS `publisher_conversations` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NULL,
+  `product_id` BIGINT UNSIGNED NULL,
+  `title` VARCHAR(255) NULL,
+  `state` VARCHAR(20) NOT NULL DEFAULT 'idle',
+  `error` TEXT NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `publisher_conversations_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `publisher_conversations_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `publisher_messages` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `conversation_id` BIGINT UNSIGNED NOT NULL,
+  `role` VARCHAR(10) NOT NULL,
+  `content` JSON NOT NULL,
+  `images` JSON NULL,
+  `visible` TINYINT(1) NOT NULL DEFAULT 1,
+  `model` VARCHAR(60) NULL,
+  `stop_reason` VARCHAR(30) NULL,
+  `tokens_in` INT UNSIGNED NOT NULL DEFAULT 0,
+  `tokens_out` INT UNSIGNED NOT NULL DEFAULT 0,
+  `tokens_cache_read` INT UNSIGNED NOT NULL DEFAULT 0,
+  `tokens_cache_write` INT UNSIGNED NOT NULL DEFAULT 0,
+  `cost_usd` DECIMAL(10,4) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  KEY `publisher_messages_conversation_id_id_index` (`conversation_id`,`id`),
+  KEY `publisher_messages_created_at_index` (`created_at`),
+  CONSTRAINT `publisher_messages_conversation_id_foreign` FOREIGN KEY (`conversation_id`) REFERENCES `publisher_conversations` (`id`) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `listing_drafts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `conversation_id` BIGINT UNSIGNED NOT NULL,
+  `product_id` BIGINT UNSIGNED NULL,
+  `version` INT UNSIGNED NOT NULL,
+  `payload` JSON NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'draft',
+  `approved_by` BIGINT UNSIGNED NULL,
+  `approved_at` TIMESTAMP NULL,
+  `payload_hash` VARCHAR(64) NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `listing_drafts_conversation_id_version_unique` (`conversation_id`,`version`),
+  CONSTRAINT `listing_drafts_conversation_id_foreign` FOREIGN KEY (`conversation_id`) REFERENCES `publisher_conversations` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `listing_drafts_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `listing_drafts_approved_by_foreign` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_24_120000_create_publisher_tables' AS migration, 11 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\PublisherConversation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,6 +25,31 @@ class ImageService
             $this->fail("Máximo {$cfg['max_per_product']} fotos por producto.");
         }
 
+        $img = $this->normalize($file);
+
+        $path = "catalog/{$product->id}/" . Str::uuid() . '.jpg';
+        $this->disk()->put($path, $img['jpeg'], 'public');
+
+        return $product->images()->create([
+            'path' => $path,
+            'sort_order' => (int) $product->images()->max('sort_order') + 1,
+            'width' => $img['width'],
+            'height' => $img['height'],
+        ]);
+    }
+
+    /**
+     * Valida y normaliza una foto subida: JPG sobre fondo blanco, rotación EXIF
+     * aplicada, sin metadatos y reducida a `max_side`. `$minSide` null usa el mínimo
+     * del catálogo (500 px, exigido por Falabella y Mercado Libre).
+     *
+     * @return array{jpeg: string, width: int, height: int}
+     */
+    public function normalize(UploadedFile $file, ?int $minSide = null): array
+    {
+        $cfg = config('catalog.images');
+        $minSide ??= $cfg['min_side'];
+
         $raw = @file_get_contents($file->getRealPath());
         $info = $raw !== false ? @getimagesizefromstring($raw) : false;
         if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
@@ -39,8 +65,8 @@ class ImageService
         $width = imagesx($image);
         $height = imagesy($image);
 
-        if (min($width, $height) < $cfg['min_side']) {
-            $this->fail("«{$file->getClientOriginalName()}» mide {$width}x{$height} px; el mínimo es {$cfg['min_side']}x{$cfg['min_side']} (lo exigen Falabella y Mercado Libre).");
+        if (min($width, $height) < $minSide) {
+            $this->fail("«{$file->getClientOriginalName()}» mide {$width}x{$height} px; el mínimo es {$minSide}x{$minSide}.");
         }
 
         if (max($width, $height) > $cfg['max_side']) {
@@ -62,15 +88,21 @@ class ImageService
         imagejpeg($canvas, null, $cfg['jpeg_quality']);
         $jpeg = ob_get_clean();
 
-        $path = "catalog/{$product->id}/" . Str::uuid() . '.jpg';
-        $this->disk()->put($path, $jpeg, 'public');
+        return ['jpeg' => $jpeg, 'width' => $width, 'height' => $height];
+    }
 
-        return $product->images()->create([
-            'path' => $path,
-            'sort_order' => (int) $product->images()->max('sort_order') + 1,
-            'width' => $width,
-            'height' => $height,
-        ]);
+    /**
+     * Foto adjunta a una conversación del publicador. Se normaliza igual que las del
+     * catálogo pero con un mínimo bajo (200 px): a Claude le sirve cualquier foto
+     * nítida, aunque no cumpla lo que exigen los canales para publicar.
+     */
+    public function storeChatImage(PublisherConversation $conversation, UploadedFile $file): string
+    {
+        $img = $this->normalize($file, 200);
+        $path = "publisher/{$conversation->id}/" . Str::uuid() . '.jpg';
+        $this->disk()->put($path, $img['jpeg'], 'public');
+
+        return $path;
     }
 
     public function delete(ProductImage $image): void

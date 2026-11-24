@@ -155,7 +155,7 @@ Formato: **Objetivo · Entregables · Criterios de aceptación · Notas**. `[ ]`
 - Tests con `Http::fake()` para cada método de ML (incluidos 401→refresh y errores de validación de ML mapeados a mensajes legibles en español).
 **Aceptación:** `validate()` de ML acepta el payload de ejemplo de Fase 0 y rechaza uno inválido con errores por campo.
 
-### [ ] Fase 3 — Motor de IA (2 sesiones, **Opus** para prompt/schema/herramientas; Sonnet para el resto)
+### [x] Fase 3 — Motor de IA (construida 24-nov-2026; falta la prueba con Claude real, ver nota) (2 sesiones, **Opus** para prompt/schema/herramientas; Sonnet para el resto)
 **Objetivo:** el agente que entiende fotos + texto y devuelve un borrador validado.
 **Entregables:**
 - Dependencia: SDK oficial PHP de Anthropic (verificar el nombre de paquete e imports en la documentación del SDK antes de instalar; en el servidor se instala con `php -d memory_limit=-1 ~/composer.phar ...`). Config en `config/services.php` (`anthropic.key`, `model`, `effort`, `daily_budget_usd`).
@@ -294,3 +294,9 @@ Ejecutado con `php artisan publisher:probe` (solo lectura). Respuestas crudas en
 - Aviso real de la cuenta: «User has not mode me1» (el vendedor no tiene activado Mercado Envíos 1 para estas publicaciones). Revisar la configuración de envíos de la cuenta antes de publicar en serio.
 - Sin verificar en vivo (se usan por conocimiento previo de la API): `POST /items` real, `POST /items/{id}/description` (`plain_text`), `PUT /items/{id}` para stock/precio. Se verifican en la primera publicación de prueba (Fase 5).
 - Los tests no pueden simular un 401: el cliente reaccionaría renovando el token y escribiéndolo en el `.env` real.
+
+**Fase 3 — notas de implementación (24-nov-2026):**
+- Piezas: `PublisherAgent`, `PublisherPrompt`, `DraftSchema`, `DraftValidator`, 5 herramientas (`Tools/`), `BudgetGuard`, `Cost`, `ApiErrorMapper`, job `RunPublisherTurn`, comando `publisher:try`, tablas `publisher_conversations`, `publisher_messages`, `listing_drafts`. Configuración en `config/publisher.php`.
+- **Decisiones y hallazgos:** el SDK serializa los bloques de respuesta a su forma de cable (`json_encode`) y acepta reenviarlos tal cual: así el historial se guarda y se reenvía sin tocar los bloques `thinking` (en Opus 5.5 están atados a la conversación). `strict` en las herramientas queda **apagado por defecto** (`PUBLISHER_STRICT_TOOLS`) porque el `DraftValidator` ya valida todo en PHP y un esquema estricto muy anidado podría ser rechazado por la API; se puede activar tras probarlo. Opus 5.5 rechaza `tool_choice` forzado, `temperature` y `thinking` explícito: no se envían. Se usa caché de prompts (system + historial) y `effort` configurable.
+- **Bug que encontraron los tests:** `PublisherConversation::messages()` ya viene ordenado ascendente, por lo que `latest('id')` devolvía el primer mensaje; el agente usa `reorder('id','desc')`. También: en ML `hidden` NO significa «no se puede enviar» (EMPTY_GTIN_REASON, SELLER_SKU son `hidden` y se envían); solo `read_only` es intocable.
+- Tests: 40 nuevos (agente, herramientas, validador, job, comando) con un transporte HTTP falso para Claude (cero créditos). **Pendiente:** primera corrida real con `php artisan publisher:try` — requiere `ANTHROPIC_API_KEY` en el `.env` (no estaba configurada al construir esta fase). Con ella se medirá costo real por borrador, calidad de títulos/SEO y los 10 casos de evaluación del plan.

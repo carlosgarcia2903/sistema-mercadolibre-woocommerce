@@ -23,7 +23,7 @@ interface ChannelPublisher
     /**
      * Atributos de una categoría, normalizados entre canales.
      *
-     * @return array<int, array{id: string, name: string, type: string, required: bool, conditional_required: bool, fixed: bool, editable: bool, allow_variations: bool, max_length: ?int, values: array<int, array{id: string, name: string}>, hint: ?string}>
+     * @return array<int, array{id: string, name: string, type: string, required: bool, conditional_required: bool, fixed: bool, editable: bool, hidden: bool, allow_variations: bool, max_length: ?int, values: array<int, array{id: string, name: string}>, hint: ?string}>
      */
     public function attributes(string $categoryId): array;
 
