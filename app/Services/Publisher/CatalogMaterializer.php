@@ -54,18 +54,18 @@ class CatalogMaterializer
             $product->save();
 
             foreach (array_values($data['variants']) as $i => $v) {
-                $existing = $product->variants()->where('size', $v['size'] ?: null)->where('color', trim((string) ($v['color'] ?? '')))->first();
+                $size = $v['size'] ?: null;
+                $color = trim((string) ($v['color'] ?? ''));
+                $existing = $product->variants()->where('size', $size)->where('color', $color)->first();
+                $fields = ['sort_order' => $i, 'sale_price' => $v['price'], 'sku' => $v['sku'] ?: $existing?->sku];
 
-                $product->variants()->updateOrCreate(
-                    ['size' => $v['size'] ?: null, 'color' => trim((string) ($v['color'] ?? ''))],
-                    [
-                        'sort_order' => $i,
-                        'sale_price' => $v['price'],
-                        'sku' => $v['sku'] ?: ($existing?->sku),
-                        // Si el borrador no trae stock se conserva el del catálogo.
-                        'stock' => $v['stock'] ?? ($existing?->stock ?? 0),
-                    ]
-                );
+                // El stock lo gobierna StockService: el borrador solo lo siembra al crear la variante; republicar
+                // nunca lo pisa (las ventas ya lo habrían bajado).
+                if ($existing) {
+                    $existing->update($fields);
+                } else {
+                    $product->variants()->create(['size' => $size, 'color' => $color, 'stock' => $v['stock'] ?? 0] + $fields);
+                }
             }
 
             if ($product->images()->count() === 0) {

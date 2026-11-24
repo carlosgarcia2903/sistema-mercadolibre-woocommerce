@@ -72,7 +72,8 @@ Route::get('/dashboard', function () {
             'orders_week' => \App\Models\Order::counted()->where('ordered_at', '>=', $week)->count(),
             'sales_today' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $today)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
             'sales_week' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $week)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
-            'low_stock' => \App\Http\Controllers\StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count(),
+            'low_stock' => \App\Http\Controllers\StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count()
+                + \App\Models\Product::where('source', '!=', 'catalogo')->whereNotNull('stock')->where('stock', '<=', 5)->count(),
         ],
         'chart' => $chart,
         'mlPdfs' => [

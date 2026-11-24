@@ -89,8 +89,15 @@ class PublisherController extends Controller
         }
 
         $paths = [];
-        foreach ((array) $request->file('images', []) as $file) {
-            $paths[] = $this->images->storeChatImage($conversation, $file);
+        try {
+            foreach ((array) $request->file('images', []) as $file) {
+                $paths[] = $this->images->storeChatImage($conversation, $file);
+            }
+        } catch (\Throwable $e) {
+            foreach ($paths as $stored) {
+                $this->images->disk()->delete($stored);   // no dejar fotos sueltas si una de las siguientes falla
+            }
+            throw $e;
         }
 
         $this->tellClaudeAboutManualEdits($conversation);

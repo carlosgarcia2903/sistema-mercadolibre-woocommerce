@@ -2,6 +2,7 @@
 
 namespace App\Services\Channels;
 
+use App\Models\ChannelListing;
 use App\Models\ListingDraft;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -33,7 +34,15 @@ class MlItemBuilder
         $items = [];
         $pictures = null;
 
+        // Lo ya publicado no se reconstruye: una variante agotada después de publicarse no debe bloquear el resto.
+        $published = ChannelListing::where(['product_id' => $product->id, 'platform' => 'mercadolibre'])
+            ->whereNotNull('external_id')->pluck('variant_id')->all();
+
         foreach ($product->variants as $variant) {
+            if (in_array($variant->id, $published, true)) {
+                continue;
+            }
+
             $label = $this->label($variant);
 
             if ($variant->stock < 1) {

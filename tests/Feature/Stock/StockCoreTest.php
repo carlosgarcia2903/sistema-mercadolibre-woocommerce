@@ -399,4 +399,18 @@ class StockCoreTest extends StockTestCase
 
         $this->assertTrue(true);   // llegó hasta aquí sin excepción: el sync de órdenes no se corta
     }
+
+    public function test_falabella_and_paris_auto_link_uses_the_seller_sku_not_the_marketplace_sku(): void
+    {
+        $falabella = $this->variant(5, 'S', 'Rojo', 'GYC-1-1', 'Body');
+        $paris = $this->variant(5, 'M', 'Rojo', 'PARIS-7', 'Polera');
+        // El sync de Falabella guarda en products.sku el ShopSku propio de Falabella; el SKU del vendedor es source_id.
+        $this->order('falabella', [['id' => 'GYC-1-1', 'sku' => 'FAL-SHOP-999', 'size' => 'S']]);
+        $this->order('paris', [['id' => 'PARIS-7', 'sku' => 'PARIS-7', 'size' => 'M']]);
+
+        $this->assertSame(2, app(StockLinker::class)->autoLinkBySku());
+
+        $this->assertSame($falabella->id, StockLink::where('platform', 'falabella')->value('variant_id'));
+        $this->assertSame($paris->id, StockLink::where('platform', 'paris')->value('variant_id'));
+    }
 }

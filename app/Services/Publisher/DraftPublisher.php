@@ -62,7 +62,7 @@ class DraftPublisher
 
         $channel = $this->channels->for($platform);
         $pending = array_filter($built['items'], fn ($payload, $variantId) => !$listings[$variantId]->external_id, ARRAY_FILTER_USE_BOTH);
-        $already = count($built['items']) - count($pending);
+        $already = collect($listings)->filter(fn ($l) => $l->external_id)->count();
 
         // 1) Validar todo antes de crear nada.
         $problems = [];

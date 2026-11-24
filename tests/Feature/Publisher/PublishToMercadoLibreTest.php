@@ -444,4 +444,55 @@ class PublishToMercadoLibreTest extends PublisherTestCase
         $this->postJson("/publicador/drafts/{$v2->id}/publish", ['channel' => 'mercadolibre'])->assertStatus(422);
         $this->assertSame(2, ChannelListing::count());
     }
+
+    public function test_republishing_never_overwrites_the_stock_the_system_already_tracks(): void
+    {
+        $this->fakeMl();
+        $draft = $this->approvedDraft();
+        $this->publisher()->publish($draft, 'mercadolibre');
+
+        // Dos ventas bajaron el stock maestro; el borrador aprobado sigue diciendo 5.
+        $variant = Product::catalog()->first()->variants()->orderBy('sort_order')->first();
+        app(\App\Services\Stock\StockService::class)->adjust($variant, -3, 'sale', 'order:1');
+
+        $this->fakeMl([]);
+        $this->publisher()->publish($draft->fresh(), 'mercadolibre');
+        app(\App\Services\Publisher\CatalogMaterializer::class)->fromDraft($draft->fresh());
+
+        $this->assertSame(2, $variant->fresh()->stock);
+    }
+
+    public function test_a_published_variant_that_sold_out_does_not_block_completing_the_others(): void
+    {
+        $this->fakeMl([
+            [$this->itemResponse('MLC1'), 201],
+            [['message' => 'Validation error', 'error' => 'validation_error', 'status' => 400, 'cause' => [
+                ['type' => 'error', 'code' => 'item.price.invalid', 'message' => 'Price is invalid', 'references' => ['price']],
+            ]], 400],
+        ]);
+        $draft = $this->approvedDraft();
+        $this->publisher()->publish($draft, 'mercadolibre');                          // la 1.ª queda viva, la 2.ª falla
+
+        $first = Product::catalog()->first()->variants()->orderBy('sort_order')->first();
+        $first->update(['stock' => 0]);                                              // la ya publicada se agotó
+
+        $this->fakeMl([[$this->itemResponse('MLC2'), 201]]);
+        $report = $this->publisher()->publish($draft->fresh(), 'mercadolibre');
+
+        $this->assertSame([1, 1, 0], [$report['published'], $report['already'], $report['failed']]);
+        $this->assertSame(['MLC1', 'MLC2'], ChannelListing::orderBy('id')->pluck('external_id')->all());
+    }
+
+    public function test_publishing_state_of_two_channels_is_not_lost_when_updated_from_stale_copies(): void
+    {
+        $draft = $this->approvedDraft();
+        $copyA = ListingDraft::find($draft->id);
+        $copyB = ListingDraft::find($draft->id);
+
+        $copyA->setPublishState('mercadolibre', 'running');
+        $copyB->setPublishState('site', 'running');          // copia vieja: no debe borrar lo de Mercado Libre
+
+        $state = $draft->fresh()->publish_state;
+        $this->assertSame(['running', 'running'], [$state['mercadolibre']['state'], $state['site']['state']]);
+    }
 }

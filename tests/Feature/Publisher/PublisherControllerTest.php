@@ -306,4 +306,17 @@ class PublisherControllerTest extends PublisherTestCase
         $busy = PublisherConversation::create(['state' => 'running']);
         $this->deleteJson("/publicador/conversations/{$busy->id}")->assertStatus(409);
     }
+
+    public function test_photos_stored_before_a_failing_one_are_cleaned_up(): void
+    {
+        $c = PublisherConversation::create();
+
+        $this->postJson("/publicador/conversations/{$c->id}/messages", [
+            'text' => 'hola',
+            'images' => [UploadedFile::fake()->image('buena.jpg', 600, 600), UploadedFile::fake()->createWithContent('mala.jpg', 'no es una imagen')],
+        ])->assertStatus(422);
+
+        $this->assertSame([], Storage::disk('public')->files("publisher/{$c->id}"));
+        $this->assertSame(0, $c->messages()->count());
+    }
 }

@@ -26,9 +26,14 @@ class ListingDraft extends Model
     /** Registra cómo va la publicación en un canal (running | done | failed). */
     public function setPublishState(string $platform, string $state, ?string $message = null): void
     {
-        $all = $this->publish_state ?? [];
-        $all[$platform] = ['state' => $state, 'message' => $message, 'at' => now()->toIso8601String()];
-        $this->update(['publish_state' => $all]);
+        // Se relee con la fila bloqueada: dos canales publicando a la vez no deben pisarse el estado.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($platform, $state, $message) {
+            $fresh = static::query()->whereKey($this->id)->lockForUpdate()->first() ?? $this;
+            $all = $fresh->publish_state ?? [];
+            $all[$platform] = ['state' => $state, 'message' => $message, 'at' => now()->toIso8601String()];
+            $fresh->update(['publish_state' => $all]);
+            $this->setRawAttributes($fresh->getAttributes(), true);
+        });
     }
 
     public function publishState(string $platform): ?array

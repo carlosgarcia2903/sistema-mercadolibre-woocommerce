@@ -45,12 +45,16 @@ class StockLinker
         return $key ? $this->resolveKey($key['platform'], $key['external_id'], $key['size'], $key['color']) : null;
     }
 
-    public function resolveKey(string $platform, string $externalId, string $size = '', string $color = ''): ?StockLink
+    public function resolveKey(string $platform, string $externalId, string $size = '', string $color = '', ?\Illuminate\Support\Collection $preloaded = null): ?StockLink
     {
         $size = mb_strtolower($size);
         $color = mb_strtolower($color);
 
-        return StockLink::where(['platform' => $platform, 'external_id' => $externalId])->get()
+        $links = $preloaded
+            ? $preloaded->get($platform . '|' . $externalId, collect())
+            : StockLink::where(['platform' => $platform, 'external_id' => $externalId])->get();
+
+        return $links
             ->filter(fn (StockLink $l) => ($l->size === '' || mb_strtolower($l->size) === $size)
                 && ($l->color === '' || mb_strtolower($l->color) === $color))
             ->sortByDesc(fn (StockLink $l) => ($l->size !== '' ? 2 : 0) + ($l->color !== '' ? 1 : 0))
@@ -89,11 +93,13 @@ class StockLinker
 
         $created = 0;
         foreach ($this->unlinked(days: 365) as $row) {
-            if ($row['platform'] === 'presencial' || $row['sku'] === null) {
+            if ($row['platform'] === 'presencial') {
                 continue;
             }
-            $matches = $bySku->get(mb_strtolower(trim($row['sku'])));
-            if (!$matches || $matches->count() !== 1) {
+            // En Falabella y Paris el SKU del vendedor es el ID del producto sincronizado; products.sku trae el ShopSku propio de Falabella.
+            $candidates = array_filter([$row['sku'], in_array($row['platform'], ['falabella', 'paris'], true) ? $row['external_id'] : null]);
+            $matches = collect($candidates)->map(fn ($sku) => $bySku->get(mb_strtolower(trim((string) $sku))))->first(fn ($m) => $m && $m->count() === 1);
+            if (!$matches) {
                 continue;
             }
             $this->link($row['platform'], $row['external_id'], $row['size'], $row['color'], $matches->first()->id, 'sku');
@@ -150,8 +156,10 @@ class StockLinker
             }
         }
 
+        $links = StockLink::all()->groupBy(fn ($l) => $l->platform . '|' . $l->external_id);
+
         return collect($groups)
-            ->reject(fn ($g) => $this->resolveKey($g['platform'], $g['external_id'], $g['size'], $g['color']) !== null)
+            ->reject(fn ($g) => $this->resolveKey($g['platform'], $g['external_id'], $g['size'], $g['color'], $links) !== null)
             ->sortByDesc('units')
             ->values()
             ->all();
