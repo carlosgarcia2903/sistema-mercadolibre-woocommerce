@@ -49,8 +49,11 @@ class MlItemBuilder
                 $errors[] = "{$label}: no tiene stock; Mercado Libre pide al menos 1 unidad. Indícalo en la pestaña Producto.";
                 continue;
             }
-            if ($rules['min_price'] && $variant->sale_price < $rules['min_price']) {
-                $errors[] = "{$label}: el precio está bajo el mínimo de la categoría.";
+            // Precio propio de Mercado Libre si el dueño lo fijó; si no, el del sitio.
+            $price = \App\Support\ChannelPrices::forVariant($draft->payload, $variant->size, $variant->color, 'mercadolibre', (int) round($variant->sale_price));
+
+            if ($rules['min_price'] && $price < $rules['min_price']) {
+                $errors[] = "{$label}: el precio en Mercado Libre está bajo el mínimo de la categoría.";
                 continue;
             }
 
@@ -59,7 +62,7 @@ class MlItemBuilder
             $items[$variant->id] = [
                 'family_name' => $ml['family_name'],
                 'category_id' => $categoryId,
-                'price' => (int) round($variant->sale_price),
+                'price' => $price,
                 'currency_id' => 'CLP',
                 'available_quantity' => (int) $variant->stock,
                 'buying_mode' => 'buy_it_now',

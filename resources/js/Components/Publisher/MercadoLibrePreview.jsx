@@ -8,7 +8,9 @@ export default function MercadoLibrePreview({ payload, images, context }) {
     const rules = context?.rules;
     const defs = Object.fromEntries((context?.attributes || []).map((a) => [a.id, a]));
 
-    const prices = variants.map((v) => v.price).filter(Boolean);
+    // Precio propio de Mercado Libre si el dueño lo fijó; si no, el del sitio.
+    const mlPrice = (v) => v.channel_prices?.mercadolibre || v.price;
+    const prices = variants.map(mlPrice).filter(Boolean);
     const minPrice = prices.length ? Math.min(...prices) : 0;
     const sizes = [...new Set(variants.map((v) => v.size).filter(Boolean))];
     const colors = [...new Set(variants.map((v) => v.color).filter(Boolean))];
@@ -46,6 +48,9 @@ export default function MercadoLibrePreview({ payload, images, context }) {
                             {rules?.min_price && <span className="text-[11px] text-gray-400">Precio mínimo {fmtCLP(rules.min_price)}</span>}
                         </div>
                         <p className="text-3xl font-light text-gray-900 dark:text-white">{fmtCLP(minPrice)}</p>
+                        {variants.some((v) => mlPrice(v) !== v.price) && (
+                            <p className="text-[11px] text-gray-400">Precio propio de Mercado Libre (el sitio cobra {fmtCLP(Math.min(...variants.map((v) => v.price).filter(Boolean)))}).</p>
+                        )}
                         {sizes.length > 0 && (
                             <div>
                                 <p className="text-xs text-gray-500 mb-1">Talla</p>

@@ -17,7 +17,10 @@ class DraftSchema
         $variant = self::obj([
             'size' => $nstr('Talla tal como se publica (ej. "3-6 meses", "RN", "12 m"). null si el producto no tiene tallas.'),
             'color' => $nstr('Color de esta variante. null si es de un solo color o no se sabe.'),
-            'price' => ['type' => 'integer', 'description' => 'Precio de venta en pesos chilenos, sin decimales.'],
+            'price' => ['type' => 'integer', 'description' => 'Precio de venta del SITIO WEB en pesos chilenos, sin decimales.'],
+            'channel_prices' => self::obj([
+                'mercadolibre' => ['type' => ['integer', 'null'], 'description' => 'Precio propio en Mercado Libre (CLP) que fijó el dueño; null = igual al del sitio. NUNCA lo calcules ni lo ajustes: cópialo tal cual del borrador anterior.'],
+            ]),
             'stock' => ['type' => ['integer', 'null'], 'description' => 'Unidades disponibles si el usuario las informó; si no, null.'],
             'sku' => $nstr('SKU propio si el usuario lo informó; si no, null.'),
         ]);

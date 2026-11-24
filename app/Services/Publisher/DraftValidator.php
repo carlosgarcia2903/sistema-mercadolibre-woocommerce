@@ -100,6 +100,11 @@ class DraftValidator
             if (!isset($v['price']) || !is_int($v['price']) || $v['price'] <= 0) {
                 $errors[] = "La variante {$n} necesita un precio entero mayor que 0 (CLP).";
             }
+            foreach ((array) ($v['channel_prices'] ?? []) as $channel => $own) {
+                if ($own !== null && (!is_int($own) || $own <= 0)) {
+                    $errors[] = "La variante {$n} tiene un precio inválido en «{$channel}»: debe ser un entero mayor que 0 (déjalo vacío para usar el del sitio).";
+                }
+            }
             $key = mb_strtolower(trim((string) ($v['size'] ?? '')) . '|' . trim((string) ($v['color'] ?? '')));
             if (isset($seen[$key])) {
                 $errors[] = "La variante {$n} repite talla y color de otra.";
@@ -178,8 +183,8 @@ class DraftValidator
 
         if ($rules['min_price']) {
             foreach ($variants as $i => $v) {
-                if (isset($v['price']) && $v['price'] < $rules['min_price']) {
-                    $errors[] = 'Mercado Libre: la variante ' . ($i + 1) . " cuesta menos que el mínimo de la categoría ($" . number_format($rules['min_price'], 0, ',', '.') . ').';
+                if (\App\Support\ChannelPrices::price($v, 'mercadolibre') < $rules['min_price']) {
+                    $errors[] = 'Mercado Libre: el precio de la variante ' . ($i + 1) . " en Mercado Libre es menor que el mínimo de la categoría ($" . number_format($rules['min_price'], 0, ',', '.') . ').';
                 }
             }
         }

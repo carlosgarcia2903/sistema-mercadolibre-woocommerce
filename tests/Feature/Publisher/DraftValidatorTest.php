@@ -136,7 +136,7 @@ class DraftValidatorTest extends PublisherTestCase
         $d = $this->validDraft();
         $d['product']['variants'][0]['price'] = 500;
 
-        $this->assertStringContainsString('menos que el mínimo', implode(' ', $this->validate($d)['errors']));
+        $this->assertStringContainsString('es menor que el mínimo', implode(' ', $this->validate($d)['errors']));
     }
 
     public function test_site_seo_rules(): void
@@ -162,5 +162,49 @@ class DraftValidatorTest extends PublisherTestCase
         $this->assertSame(0.2, Cost::usd('claude-opus-5-5', 0, 0, 1_000_000));
         $this->assertSame(5.0, Cost::usd('claude-opus-5-5', 0, 0, 0, 1_000_000));
         $this->assertSame(Cost::usd('claude-opus-5-5', 1000, 1000), Cost::usd('modelo-desconocido', 1000, 1000));
+    }
+
+    protected function withMlPrices(array $prices, int $sitePrice = 9990): array
+    {
+        $d = $this->validDraft();
+        foreach ($d['product']['variants'] as $i => &$v) {
+            $v['price'] = $sitePrice;
+            $v['channel_prices'] = ['mercadolibre' => $prices[$i] ?? null];
+        }
+
+        return $d;
+    }
+
+    public function test_the_mercado_libre_price_must_be_a_positive_integer_or_empty(): void
+    {
+        foreach ([0, -5, 'abc', 12.5] as $bad) {
+            $d = $this->withMlPrices([$bad]);
+            $this->assertStringContainsString('precio inválido en «mercadolibre»', implode(' ', $this->validate($d)['errors']), var_export($bad, true));
+        }
+
+        $this->assertSame([], $this->validate($this->withMlPrices([12990, null]))['errors']);   // uno propio y otro igual al sitio
+    }
+
+    public function test_the_category_minimum_is_checked_against_the_mercado_libre_price(): void
+    {
+        // El sitio puede costar menos que el mínimo de ML si el precio de ML sí lo cumple…
+        $minErrors = fn (array $d) => array_filter($this->validate($d)['errors'], fn ($e) => str_contains($e, 'mínimo'));
+        $this->assertSame([], $minErrors($this->withMlPrices([2000, 2000], sitePrice: 500)));
+
+        // …y al revés: un precio de ML bajo el mínimo falla aunque el del sitio esté bien.
+        $errors = implode(' | ', $this->validate($this->withMlPrices([500, null]))['errors']);
+        $this->assertStringContainsString('el precio de la variante 1 en Mercado Libre es menor que el mínimo', $errors);
+        $this->assertStringNotContainsString('variante 2', $errors);
+    }
+
+    public function test_the_draft_schema_and_prompt_describe_per_platform_prices(): void
+    {
+        $schema = \App\Services\Publisher\DraftSchema::schema(['site', 'mercadolibre']);
+        $variant = $schema['properties']['product']['properties']['variants']['items'];
+
+        $this->assertArrayHasKey('channel_prices', $variant['properties']);
+        $this->assertContains('channel_prices', $variant['required']);
+        $this->assertStringContainsString('NUNCA lo calcules', $variant['properties']['channel_prices']['properties']['mercadolibre']['description']);
+        $this->assertStringContainsString('Nunca inventes, calcules ni ajustes estos precios', \App\Services\Publisher\PublisherPrompt::system());
     }
 }

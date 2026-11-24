@@ -35,6 +35,12 @@ class SaveDraftTool implements PublisherTool
 
     public function run(array $input, PublisherConversation $conversation): array
     {
+        // Los precios por plataforma los fija el dueño: si esta versión no los trae, se conservan los de la anterior.
+        $previous = $conversation->drafts()->reorder('version', 'desc')->first();
+        if ($previous) {
+            $input = \App\Support\ChannelPrices::carryOver($previous->payload, $input);
+        }
+
         $result = $this->validator->validate($input, config('publisher.channels'));
 
         if ($result['errors']) {

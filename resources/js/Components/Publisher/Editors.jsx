@@ -1,7 +1,7 @@
 import { AGE_GROUPS, GENDERS } from './utils';
 import { Counter, Field, inputCls } from './ui';
 
-const emptyVariant = { size: '', color: '', price: 0, stock: null, sku: null };
+const emptyVariant = { size: '', color: '', price: 0, channel_prices: { mercadolibre: null }, stock: null, sku: null };
 
 export function ProductEditor({ payload, onChange }) {
     const p = payload.product || {};
@@ -39,13 +39,19 @@ export function ProductEditor({ payload, onChange }) {
             </Field>
 
             <div>
-                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Variantes (talla + color)</p>
+                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Variantes (talla + color) y precios</p>
+                <p className="text-[11px] text-gray-400 mb-2">Cada plataforma cobra comisiones distintas: fija el precio de cada una. Si dejas el de Mercado Libre vacío, se usa el del sitio.</p>
+                <div className="grid grid-cols-[1fr_1fr_95px_115px_70px_auto] gap-2 text-[10px] uppercase tracking-wide text-gray-400 mb-1">
+                    <span>Talla</span><span>Color</span><span>Precio sitio</span><span>Precio Mercado Libre</span><span>Stock</span><span />
+                </div>
                 <div className="space-y-2">
                     {variants.map((v, i) => (
-                        <div key={i} className="grid grid-cols-[1fr_1fr_90px_70px_auto] gap-2 items-center">
+                        <div key={i} className="grid grid-cols-[1fr_1fr_95px_115px_70px_auto] gap-2 items-center">
                             <input className={inputCls} placeholder="Talla" value={v.size || ''} onChange={(e) => setVariant(i, { size: e.target.value || null })} />
                             <input className={inputCls} placeholder="Color" value={v.color || ''} onChange={(e) => setVariant(i, { color: e.target.value || null })} />
-                            <input className={inputCls} type="number" min="0" placeholder="Precio" value={v.price ?? ''} onChange={(e) => setVariant(i, { price: Math.round(Number(e.target.value)) || 0 })} />
+                            <input className={inputCls} type="number" min="0" placeholder="Sitio" value={v.price ?? ''} onChange={(e) => setVariant(i, { price: Math.round(Number(e.target.value)) || 0 })} />
+                            <input className={inputCls} type="number" min="0" placeholder={v.price ? `= ${v.price}` : 'Igual al sitio'} value={v.channel_prices?.mercadolibre ?? ''}
+                                onChange={(e) => setVariant(i, { channel_prices: { ...(v.channel_prices || {}), mercadolibre: e.target.value === '' ? null : Math.round(Number(e.target.value)) } })} />
                             <input className={inputCls} type="number" min="0" placeholder="Stock" value={v.stock ?? ''} onChange={(e) => setVariant(i, { stock: num(e.target.value) })} />
                             <button onClick={() => set({ variants: variants.filter((_, idx) => idx !== i) })} className="text-gray-400 hover:text-red-500 px-1" title="Quitar">✕</button>
                         </div>

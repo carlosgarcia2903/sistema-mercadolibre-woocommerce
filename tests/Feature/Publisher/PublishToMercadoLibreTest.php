@@ -495,4 +495,60 @@ class PublishToMercadoLibreTest extends PublisherTestCase
         $state = $draft->fresh()->publish_state;
         $this->assertSame(['running', 'running'], [$state['mercadolibre']['state'], $state['site']['state']]);
     }
+
+    protected function draftWithMlPrices(array $mlPrices, int $sitePrice = 9990): ListingDraft
+    {
+        $draft = $this->approvedDraft();
+        $payload = $draft->payload;
+        foreach ($payload['product']['variants'] as $i => &$v) {
+            $v['price'] = $sitePrice;
+            $v['channel_prices'] = ['mercadolibre' => $mlPrices[$i] ?? null];
+        }
+        unset($v);
+        $draft->update(['payload' => $payload, 'payload_hash' => ListingDraft::hashOf($payload)]);
+
+        return $draft->fresh();
+    }
+
+    public function test_each_item_is_published_at_its_mercado_libre_price_while_the_site_keeps_its_own(): void
+    {
+        $this->fakeMl();
+        $draft = $this->draftWithMlPrices([12990, null]);        // la 1.ª con precio propio; la 2.ª igual al sitio
+
+        $this->publisher()->publish($draft, 'mercadolibre');
+
+        $this->assertSame([12990, 9990], array_column($this->createdBodies(), 'price'));
+        // El catálogo maestro (y por lo tanto el sitio y su API) conserva el precio del sitio.
+        $this->assertSame([9990.0, 9990.0], Product::catalog()->first()->variants()->orderBy('sort_order')->pluck('sale_price')->map(fn ($p) => (float) $p)->all());
+        $this->assertSame(12990, ChannelListing::orderBy('id')->first()->last_payload['price']);
+    }
+
+    public function test_a_mercado_libre_price_below_the_category_minimum_blocks_the_publication(): void
+    {
+        $this->fakeMl();
+        $draft = $this->draftWithMlPrices([500, null]);
+
+        try {
+            $this->publisher()->publish($draft, 'mercadolibre');
+            $this->fail('Debió bloquear');
+        } catch (PublishBlockedException $e) {
+            $this->assertStringContainsString('el precio en Mercado Libre está bajo el mínimo', $e->getMessage());
+        }
+
+        $this->assertCount(0, $this->createdBodies());
+    }
+
+    public function test_claude_cannot_wipe_the_prices_the_owner_set(): void
+    {
+        $this->fakeMl();
+        $draft = $this->draftWithMlPrices([12990, 13990]);
+        $conversation = $draft->conversation;
+        $draft->update(['source' => 'manual']);
+        $newVersion = $this->validDraft();                      // una versión de Claude que no conoce los precios por plataforma
+
+        $result = app(\App\Services\Publisher\Tools\SaveDraftTool::class)->run($newVersion, $conversation);
+
+        $saved = $conversation->drafts()->where('version', $result['version'])->first()->payload;
+        $this->assertSame([12990, 13990], array_map(fn ($v) => $v['channel_prices']['mercadolibre'], $saved['product']['variants']));
+    }
 }

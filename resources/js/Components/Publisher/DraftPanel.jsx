@@ -97,7 +97,7 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
         if (channel === 'mercadolibre') {
             const title = payload.channels?.mercadolibre?.family_name;
             const pending = variants.length - ml.live;
-            const lines = variants.map((v) => `• ${[v.size, v.color].filter(Boolean).join(' / ') || 'Única'} — ${fmtCLP(v.price)}${v.stock != null ? ` · stock ${v.stock}` : ''}`).join('\n');
+            const lines = variants.map((v) => `• ${[v.size, v.color].filter(Boolean).join(' / ') || 'Única'} — ${fmtCLP(v.channel_prices?.mercadolibre || v.price)}${v.stock != null ? ` · stock ${v.stock}` : ''}`).join('\n');
             question = `¿Publicar en Mercado Libre?\n\n«${title}»\n${lines}\n\nSe crearán publicaciones REALES, visibles para compradores (${pending > 0 ? pending : variants.length} ítem(s)). Antes se valida todo con Mercado Libre: si algo falla, no se publica nada.`;
         } else {
             question = site.live > 0

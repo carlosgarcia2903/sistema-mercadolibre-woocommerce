@@ -243,4 +243,20 @@ class PublishToSiteTest extends PublisherTestCase
         $this->assertTrue($result['is_error']);
         $this->assertStringContainsString('no hay datos de categorías', $result['content']);
     }
+
+    public function test_the_site_api_serves_the_site_price_not_the_mercado_libre_one(): void
+    {
+        $payload = $this->validDraft();
+        foreach ($payload['product']['variants'] as &$v) {
+            $v['price'] = 9990;
+            $v['channel_prices'] = ['mercadolibre' => 14990];
+        }
+        unset($v);
+
+        $this->publisher()->publish($this->approvedDraft(payload: $payload), 'site');
+
+        $item = $this->api('products')->json('data.0');
+        $this->assertSame([9990, 9990], [$item['price_from'], $item['price_to']]);
+        $this->assertStringNotContainsString('14990', $this->api('products/body-bebe-algodon-manga-larga')->getContent());
+    }
 }
