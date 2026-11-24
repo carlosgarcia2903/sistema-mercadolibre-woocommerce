@@ -150,6 +150,9 @@ class SyncFalabella extends Command
                     ];
                 }
 
+                // Stock maestro: descuenta la orden (o la devuelve si se canceló). Idempotente.
+                \App\Services\Stock\StockOrderSync::applySafely($order);
+
                 // --- Etiqueta de envío (GetDocument) ---
                 $pdfPath = null;
                 if (!empty($orderItemIds)) {

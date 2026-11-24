@@ -12,6 +12,7 @@ Artisan::command('inspire', function () {
 Schedule::command('sync:woocommerce')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:mercadolibre')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:falabella')->everyThirtyMinutes()->withoutOverlapping();
+Schedule::command('stock:push')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('falabella:poll-feeds')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('sync:paris')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:ml-updates')->hourly()->withoutOverlapping();

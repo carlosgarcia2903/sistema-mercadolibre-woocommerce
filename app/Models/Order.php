@@ -45,6 +45,16 @@ class Order extends Model
     /** Monto efectivo vendido: total menos lo reembolsado al comprador. */
     public const EFFECTIVE_TOTAL_SQL = 'GREATEST(orders.total - orders.refunded_amount, 0)';
 
+    /** ¿La orden sigue vigente? (misma regla que scopeCounted(), para usarla sobre un objeto ya cargado) */
+    public function isCounted(): bool
+    {
+        if (in_array(strtolower((string) $this->status), self::EXCLUDED_STATUSES, true)) {
+            return false;
+        }
+
+        return (float) $this->total <= 0 || (float) $this->refunded_amount < (float) $this->total;
+    }
+
     /** Fracción de la orden que sigue vigente (1 = sin devoluciones, 0 = reembolsada por completo). */
     public function keptFraction(): float
     {

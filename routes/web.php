@@ -10,6 +10,7 @@ use App\Http\Controllers\PublisherController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RentabilidadController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\StockController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -71,7 +72,7 @@ Route::get('/dashboard', function () {
             'orders_week' => \App\Models\Order::counted()->where('ordered_at', '>=', $week)->count(),
             'sales_today' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $today)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
             'sales_week' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $week)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
-            'low_stock' => \App\Models\Product::whereNotNull('stock')->where('stock', '<=', 5)->count(),
+            'low_stock' => \App\Http\Controllers\StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count(),
         ],
         'chart' => $chart,
         'mlPdfs' => [
@@ -125,6 +126,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/catalogo/products/{product}/variants', [CatalogController::class, 'storeVariant'])->name('catalog.variants.store');
     Route::patch('/catalogo/variants/{variant}', [CatalogController::class, 'updateVariant'])->name('catalog.variants.update');
     Route::delete('/catalogo/variants/{variant}', [CatalogController::class, 'destroyVariant'])->name('catalog.variants.destroy');
+
+    Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
+    Route::post('/stock/push', [StockController::class, 'push'])->middleware('throttle:10,1')->name('stock.push');
+    Route::post('/stock/links', [StockController::class, 'link'])->name('stock.links.store');
+    Route::post('/stock/links/auto', [StockController::class, 'autoLink'])->name('stock.links.auto');
+    Route::post('/stock/variants/{variant}/adjust', [StockController::class, 'adjust'])->name('stock.adjust');
+    Route::get('/stock/variants/{variant}/movements', [StockController::class, 'movements'])->name('stock.movements');
+    Route::post('/stock/variants/{variant}/check', [StockController::class, 'check'])->middleware('throttle:30,1')->name('stock.check');
 
     Route::get('/publicador', [PublisherController::class, 'index'])->name('publisher.index');
     Route::post('/publicador/conversations', [PublisherController::class, 'store'])->name('publisher.store');

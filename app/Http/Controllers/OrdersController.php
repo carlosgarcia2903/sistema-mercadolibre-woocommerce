@@ -321,6 +321,7 @@ class OrdersController extends Controller
         }
 
         $order->update(['status' => $newStatus]);
+        \App\Services\Stock\StockOrderSync::applySafely($order);
 
         // Al marcar como "completado" se entiende que el producto fue entregado
         // al cliente — se le notifica por correo (una sola vez, al entrar a ese estado).

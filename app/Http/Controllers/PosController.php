@@ -217,6 +217,8 @@ class PosController extends Controller
             return $order;
         });
 
+        \App\Services\Stock\StockOrderSync::applySafely($order);
+
         return back()->with('success', "Venta registrada #{$order->platform_order_id} por " . number_format($order->total, 0, ',', '.'));
     }
 

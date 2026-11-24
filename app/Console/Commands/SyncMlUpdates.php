@@ -47,6 +47,9 @@ class SyncMlUpdates extends Command
                 }
 
                 $order->update(['status' => $status, 'refunded_amount' => $refunded, 'raw_json' => $o]);
+
+                // Una cancelación o devolución tardía devuelve el stock.
+                \App\Services\Stock\StockOrderSync::applySafely($order);
             }
 
             $offset += $limit;

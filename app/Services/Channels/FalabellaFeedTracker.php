@@ -109,7 +109,10 @@ class FalabellaFeedTracker
                 // Un fallo al crear o subir fotos deja la publicación en error; un fallo de stock o precio
                 // no la «despublica»: sigue viva y solo se anota el problema.
                 $publishing = in_array($feed->action, ['ProductCreate', 'Image'], true);
-                $listing->update($publishing ? ['status' => 'error', 'last_error' => $message] : ['last_error' => $message]);
+                $listing->update($publishing
+                    ? ['status' => 'error', 'last_error' => $message]
+                    // synced_stock null: el control de stock lo vuelve a enviar en la pasada siguiente.
+                    : ['last_error' => $message] + ($feed->action === 'UpdateStock' ? ['synced_stock' => null] : []));
                 continue;
             }
 

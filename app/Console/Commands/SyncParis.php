@@ -149,6 +149,9 @@ class SyncParis extends Command
                 ];
             }
 
+            // Stock maestro: descuenta la orden (o la devuelve si se canceló). Idempotente.
+            \App\Services\Stock\StockOrderSync::applySafely($order);
+
             // --- Etiqueta de envío: viene embebida en subOrders[].label[] ---
             $pdfPath = null;
             $labelUrl = collect($subOrders)

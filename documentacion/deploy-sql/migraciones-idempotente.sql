@@ -796,6 +796,60 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_27_120000_create_falabella_feed_tables' AS migration, 14 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-28: stock centralizado (movimientos, enlaces venta→variante, estado por canal) — fase 9
+CREATE TABLE IF NOT EXISTS `stock_movements` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `variant_id` BIGINT UNSIGNED NOT NULL,
+  `delta` INT NOT NULL,
+  `stock_after` INT NOT NULL,
+  `reason` VARCHAR(20) NOT NULL,
+  `ref` VARCHAR(100) NULL,
+  `note` VARCHAR(255) NULL,
+  `meta` JSON NULL,
+  `user_id` BIGINT UNSIGNED NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `stock_movements_variant_id_reason_ref_unique` (`variant_id`,`reason`,`ref`),
+  KEY `stock_movements_variant_id_id_index` (`variant_id`,`id`),
+  CONSTRAINT `stock_movements_variant_id_foreign` FOREIGN KEY (`variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `stock_movements_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `stock_links` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `platform` VARCHAR(20) NOT NULL,
+  `external_id` VARCHAR(100) NOT NULL,
+  `size` VARCHAR(50) NOT NULL DEFAULT '',
+  `color` VARCHAR(60) NOT NULL DEFAULT '',
+  `variant_id` BIGINT UNSIGNED NULL,
+  `source` VARCHAR(10) NOT NULL DEFAULT 'manual',
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `stock_links_platform_external_id_size_color_unique` (`platform`,`external_id`,`size`,`color`),
+  CONSTRAINT `stock_links_variant_id_foreign` FOREIGN KEY (`variant_id`) REFERENCES `product_variants` (`id`) ON DELETE SET NULL
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'synced_stock');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `synced_stock` INT NULL AFTER `last_error`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'stock_synced_at');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `stock_synced_at` TIMESTAMP NULL AFTER `synced_stock`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'stock_error');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `stock_error` TEXT NULL AFTER `stock_synced_at`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'reported_stock');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `reported_stock` INT NULL AFTER `stock_error`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'reported_at');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `reported_at` TIMESTAMP NULL AFTER `reported_stock`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_28_120000_create_stock_tables' AS migration, 15 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

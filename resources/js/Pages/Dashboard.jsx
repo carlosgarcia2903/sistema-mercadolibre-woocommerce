@@ -69,7 +69,7 @@ export default function Dashboard({ auth, stats, mlPdfs, chart }) {
                             </CardHeader>
                             <CardContent>
                                 <div className="text-2xl font-semibold text-gray-900">{stats.low_stock}</div>
-                                <Badge className="mt-2" variant="warning">Revisar</Badge>
+                                <a href={route('stock.index', { low: 1 })}><Badge className="mt-2" variant="warning">Revisar</Badge></a>
                             </CardContent>
                         </Card>
                     </motion.div>
