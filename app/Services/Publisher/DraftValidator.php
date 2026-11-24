@@ -27,27 +27,47 @@ class DraftValidator
         $errors = [];
         $warnings = [];
 
-        $this->product($draft['product'] ?? null, $errors, $warnings);
+        foreach ($this->validateGrouped($draft, $activeChannels) as $section) {
+            $errors = array_merge($errors, $section['errors']);
+            $warnings = array_merge($warnings, $section['warnings']);
+        }
+
+        return ['errors' => $errors, 'warnings' => $warnings];
+    }
+
+    /**
+     * Lo mismo que validate() pero separado por sección (product, site, mercadolibre…)
+     * para mostrar los avisos en la vista previa que corresponde.
+     *
+     * @return array<string, array{errors: string[], warnings: string[]}>
+     */
+    public function validateGrouped(array $draft, array $activeChannels): array
+    {
+        $out = ['product' => ['errors' => [], 'warnings' => []]];
+
+        $this->product($draft['product'] ?? null, $out['product']['errors'], $out['product']['warnings']);
+
+        if (!is_array($draft['open_questions'] ?? null)) {
+            $out['product']['errors'][] = 'open_questions debe ser una lista (vacía si no falta nada).';
+        }
 
         foreach ($activeChannels as $channel) {
+            $out[$channel] = ['errors' => [], 'warnings' => []];
             $data = $draft['channels'][$channel] ?? null;
+
             if (!is_array($data)) {
-                $errors[] = "Falta el contenido del canal «{$channel}».";
+                $out[$channel]['errors'][] = "Falta el contenido del canal «{$channel}».";
                 continue;
             }
 
             match ($channel) {
-                'site' => $this->site($data, $errors, $warnings),
-                'mercadolibre' => $this->mercadoLibre($data, $draft['product']['variants'] ?? [], $errors, $warnings),
+                'site' => $this->site($data, $out[$channel]['errors'], $out[$channel]['warnings']),
+                'mercadolibre' => $this->mercadoLibre($data, $draft['product']['variants'] ?? [], $out[$channel]['errors'], $out[$channel]['warnings']),
                 default => null,
             };
         }
 
-        if (!is_array($draft['open_questions'] ?? null)) {
-            $errors[] = 'open_questions debe ser una lista (vacía si no falta nada).';
-        }
-
-        return ['errors' => $errors, 'warnings' => $warnings];
+        return $out;
     }
 
     protected function product(mixed $p, array &$errors, array &$warnings): void

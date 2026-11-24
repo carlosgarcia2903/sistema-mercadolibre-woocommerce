@@ -10,6 +10,10 @@ return [
 
     'max_tokens' => 16000,
 
+    // Cómo corre cada turno del chat: `queue` (cola; requiere un worker, en producción el
+    // cron de schedule:run), `after_response` (en el mismo proceso, tras responder) o `sync`.
+    'run_mode' => env('PUBLISHER_RUN_MODE', 'queue'),
+
     // Tope de vueltas modelo→herramientas por turno del chat.
     'max_iterations' => (int) env('PUBLISHER_MAX_TOOL_ITERATIONS', 8),
 

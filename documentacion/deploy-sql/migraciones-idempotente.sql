@@ -740,6 +740,19 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_24_120000_create_publisher_tables' AS migration, 11 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-25: origen de los borradores (ai/manual) — fase 4
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'listing_drafts' AND COLUMN_NAME = 'source');
+SET @q := IF(@c = 0, 'ALTER TABLE `listing_drafts` ADD COLUMN `source` VARCHAR(10) NOT NULL DEFAULT ''ai'' AFTER `version`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'listing_drafts' AND COLUMN_NAME = 'seen_by_ai');
+SET @q := IF(@c = 0, 'ALTER TABLE `listing_drafts` ADD COLUMN `seen_by_ai` TINYINT(1) NOT NULL DEFAULT 1 AFTER `source`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_25_120000_add_source_to_listing_drafts_table' AS migration, 12 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

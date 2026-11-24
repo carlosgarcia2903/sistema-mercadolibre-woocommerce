@@ -1,0 +1,185 @@
+import axios from 'axios';
+import { useEffect, useMemo, useState } from 'react';
+import { MercadoLibreEditor, ProductEditor, SiteEditor } from './Editors';
+import MercadoLibrePreview from './MercadoLibrePreview';
+import SitePreview from './SitePreview';
+import { Issues } from './ui';
+import { clone, errorMessage } from './utils';
+
+const TABS = [
+    { key: 'product', label: 'Producto' },
+    { key: 'site', label: 'Sitio web' },
+    { key: 'mercadolibre', label: 'Mercado Libre' },
+    { key: 'falabella', label: 'Falabella', disabled: true },
+];
+
+const statusStyle = {
+    draft: 'bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300',
+    approved: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+};
+
+export default function DraftPanel({ conversationId, draft, images, busy, onDraftSaved, onDirtyChange }) {
+    const [tab, setTab] = useState('site');
+    const [mode, setMode] = useState('preview'); // preview | edit
+    const [payload, setPayload] = useState(draft ? clone(draft.payload) : null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState(null);
+
+    // Cada vez que llega un borrador distinto desde el servidor, se descarta lo local.
+    const serverKey = draft ? `${draft.id}:${draft.version}:${draft.status}:${JSON.stringify(draft.payload).length}` : null;
+    useEffect(() => {
+        setPayload(draft ? clone(draft.payload) : null);
+        setError(null);
+    }, [serverKey, conversationId]);
+
+    const dirty = useMemo(
+        () => !!draft && !!payload && JSON.stringify(payload) !== JSON.stringify(draft.payload),
+        [payload, draft],
+    );
+    useEffect(() => onDirtyChange?.(dirty), [dirty]);
+
+    if (!draft || !payload) {
+        return (
+            <div className="h-full flex flex-col items-center justify-center text-center px-8 text-gray-400">
+                <div className="text-4xl mb-3">🖼️</div>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-300">Aquí verás cómo quedaría la publicación</p>
+                <p className="text-xs mt-1 max-w-xs">Adjunta fotos y cuéntale a Claude qué producto es. Cuando tenga lo necesario, aparecerán las vistas previas del sitio web y de Mercado Libre.</p>
+            </div>
+        );
+    }
+
+    const issues = (key) => draft.validation?.[key];
+    const count = (key) => (issues(key)?.errors?.length || 0);
+    const warn = (key) => (issues(key)?.warnings?.length || 0);
+    const locked = busy;
+
+    async function save() {
+        setSaving(true);
+        setError(null);
+        try {
+            const { data } = await axios.patch(route('publisher.drafts.update', draft.id), { payload });
+            onDraftSaved(data);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function approve() {
+        const channels = ['Sitio web', 'Mercado Libre'];
+        const n = payload.product?.variants?.length || 0;
+        if (!confirm(`¿Aprobar la versión ${draft.version}?\n\n${n} variante(s) para: ${channels.join(' y ')}.\nDespués de aprobar, cualquier edición quitará la aprobación.`)) return;
+        setSaving(true);
+        setError(null);
+        try {
+            const { data } = await axios.post(route('publisher.drafts.approve', draft.id));
+            onDraftSaved(data);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    const editable = tab !== 'falabella';
+    const showEditor = mode === 'edit' && editable;
+
+    return (
+        <div className="h-full flex flex-col">
+            <div className="px-4 pt-3 border-b border-gray-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <span className="font-semibold text-gray-800 dark:text-gray-100">Borrador v{draft.version}</span>
+                        <span>· {draft.source === 'manual' ? 'editado a mano' : 'por Claude'}</span>
+                        <span className={`px-1.5 py-0.5 rounded ${statusStyle[draft.status] || statusStyle.draft}`}>{draft.status === 'approved' ? 'Aprobado' : 'Borrador'}</span>
+                    </div>
+                    <div className="flex rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden text-xs">
+                        {[['preview', 'Vista previa'], ['edit', 'Editar']].map(([k, label]) => (
+                            <button key={k} onClick={() => setMode(k)} disabled={k === 'edit' && locked}
+                                className={`px-3 py-1 ${mode === k ? 'bg-brand-500 text-white' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300'} disabled:opacity-40`}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div className="flex gap-1 overflow-x-auto">
+                    {TABS.map((t) => (
+                        <button key={t.key} onClick={() => !t.disabled && setTab(t.key)} disabled={t.disabled}
+                            title={t.disabled ? 'Se suma en una fase posterior' : undefined}
+                            className={`px-3 py-2 text-sm whitespace-nowrap -mb-px border-b-2 ${
+                                tab === t.key ? 'border-brand-500 text-brand-600 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                            } disabled:opacity-40 disabled:cursor-not-allowed`}>
+                            {t.label}
+                            {count(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-red-500 text-white">{count(t.key)}</span>}
+                            {count(t.key) === 0 && warn(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-amber-500 text-white">{warn(t.key)}</span>}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+                {(payload.open_questions || []).length > 0 && (
+                    <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                        <p className="font-medium mb-1">Claude necesita confirmar</p>
+                        <ul className="list-disc pl-4 space-y-0.5">{payload.open_questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
+                        <p className="mt-1 text-amber-700 dark:text-amber-400">Respóndele en el chat para que lo complete.</p>
+                    </div>
+                )}
+
+                {tab === 'falabella' ? (
+                    <p className="text-sm text-gray-500">Falabella se integrará más adelante.</p>
+                ) : (
+                    <Issues section={issues(tab)} />
+                )}
+
+                {showEditor ? (
+                    <>
+                        {tab === 'product' && <ProductEditor payload={payload} onChange={setPayload} />}
+                        {tab === 'site' && <SiteEditor payload={payload} onChange={setPayload} />}
+                        {tab === 'mercadolibre' && <MercadoLibreEditor payload={payload} onChange={setPayload} context={draft.mercadolibre} />}
+                    </>
+                ) : (
+                    <>
+                        {tab === 'product' && <ProductEditor payload={payload} onChange={setPayload} />}
+                        {tab === 'site' && <SitePreview payload={payload} images={images} />}
+                        {tab === 'mercadolibre' && <MercadoLibrePreview payload={payload} images={images} context={draft.mercadolibre} />}
+                    </>
+                )}
+            </div>
+
+            <div className="border-t border-gray-100 dark:border-slate-800 px-4 py-3 space-y-2">
+                {error && <p className="text-xs text-red-600">{error}</p>}
+                {draft.status === 'approved' && !dirty ? (
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-green-700 dark:text-green-400">
+                            ✓ Aprobado{draft.approved_by ? ` por ${draft.approved_by}` : ''}{draft.approved_at ? ` el ${new Date(draft.approved_at).toLocaleString('es-CL')}` : ''}
+                        </p>
+                        <div className="flex gap-2">
+                            <button disabled title="La publicación real se activa en la siguiente fase" className="px-3 py-1.5 rounded-lg text-xs bg-gray-100 dark:bg-slate-800 text-gray-400 cursor-not-allowed">Publicar en Mercado Libre</button>
+                            <button disabled title="La publicación real se activa en la siguiente fase" className="px-3 py-1.5 rounded-lg text-xs bg-gray-100 dark:bg-slate-800 text-gray-400 cursor-not-allowed">Publicar en el sitio</button>
+                        </div>
+                    </div>
+                ) : dirty ? (
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-amber-700 dark:text-amber-400">Tienes cambios sin guardar{draft.status === 'approved' ? ' (guardarlos quita la aprobación)' : ''}.</p>
+                        <div className="flex gap-2">
+                            <button onClick={() => setPayload(clone(draft.payload))} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 dark:border-slate-600">Descartar</button>
+                            <button onClick={save} disabled={saving} className="px-3 py-1.5 rounded-lg text-xs bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-50">{saving ? 'Guardando…' : 'Guardar cambios'}</button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {draft.approvable ? 'Revisa las vistas previas y aprueba cuando esté listo.' : 'Corrige lo marcado en rojo para poder aprobar.'}
+                        </p>
+                        <button onClick={approve} disabled={!draft.approvable || saving || locked}
+                            className="px-4 py-1.5 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                            Aprobar borrador
+                        </button>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

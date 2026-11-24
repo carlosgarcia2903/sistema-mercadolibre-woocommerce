@@ -19,3 +19,7 @@ Schedule::command('ml:refresh-token')->cron('0 */5 * * *');
 
 // Facturación (RCV del SII): domingos 23:30 (el cron de cPanel solo corre en :00 y :30), solo si SIMPLEAPI_AUTO_SYNC=true.
 Schedule::command('facturacion:sync --auto')->weeklyOn(0, '23:30')->when(fn () => config('services.simpleapi.auto_sync'));
+
+// Publicador IA: procesa los turnos del chat en cola. En cPanel el cron solo ejecuta
+// schedule:run cada minuto, así que el worker corre ~55 s y termina (sin quedar colgado).
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping();

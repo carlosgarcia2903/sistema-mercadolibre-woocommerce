@@ -6,6 +6,7 @@ use App\Http\Controllers\MlPdfsController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductsController;
+use App\Http\Controllers\PublisherController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RentabilidadController;
 use App\Http\Controllers\ReportsController;
@@ -124,6 +125,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/catalogo/products/{product}/variants', [CatalogController::class, 'storeVariant'])->name('catalog.variants.store');
     Route::patch('/catalogo/variants/{variant}', [CatalogController::class, 'updateVariant'])->name('catalog.variants.update');
     Route::delete('/catalogo/variants/{variant}', [CatalogController::class, 'destroyVariant'])->name('catalog.variants.destroy');
+
+    Route::get('/publicador', [PublisherController::class, 'index'])->name('publisher.index');
+    Route::post('/publicador/conversations', [PublisherController::class, 'store'])->name('publisher.store');
+    Route::get('/publicador/conversations/{conversation}', [PublisherController::class, 'show'])->name('publisher.show');
+    Route::delete('/publicador/conversations/{conversation}', [PublisherController::class, 'destroy'])->name('publisher.destroy');
+    Route::post('/publicador/conversations/{conversation}/messages', [PublisherController::class, 'send'])->middleware('throttle:30,1')->name('publisher.send');
+    Route::patch('/publicador/drafts/{draft}', [PublisherController::class, 'updateDraft'])->name('publisher.drafts.update');
+    Route::post('/publicador/drafts/{draft}/approve', [PublisherController::class, 'approve'])->name('publisher.drafts.approve');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
