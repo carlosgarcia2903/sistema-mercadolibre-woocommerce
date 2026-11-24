@@ -142,6 +142,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/publicador/conversations/{conversation}', [PublisherController::class, 'destroy'])->name('publisher.destroy');
     Route::post('/publicador/conversations/{conversation}/messages', [PublisherController::class, 'send'])->middleware('throttle:30,1')->name('publisher.send');
     Route::patch('/publicador/drafts/{draft}', [PublisherController::class, 'updateDraft'])->name('publisher.drafts.update');
+    Route::patch('/publicador/drafts/{draft}/channels', [PublisherController::class, 'channels'])->name('publisher.drafts.channels');
     Route::post('/publicador/drafts/{draft}/approve', [PublisherController::class, 'approve'])->name('publisher.drafts.approve');
     Route::post('/publicador/drafts/{draft}/publish', [PublisherController::class, 'publish'])->middleware('throttle:10,1')->name('publisher.drafts.publish');
 

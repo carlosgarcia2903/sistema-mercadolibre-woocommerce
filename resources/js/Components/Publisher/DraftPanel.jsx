@@ -117,6 +117,44 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
         }
     }
 
+    // Plataformas elegidas para publicar este borrador (no es contenido: no quita la aprobación).
+    const enabled = draft.enabled_channels || {};
+    const isOn = (k) => k === 'product' || enabled[k] !== false;
+    const targets = ['site', 'mercadolibre'].filter(isOn);
+
+    async function toggleChannel(key) {
+        const next = !isOn(key);
+        if (!next && targets.length <= 1) {
+            setError('Deja al menos una plataforma activa.');
+            return;
+        }
+        setError(null);
+        try {
+            const { data } = await axios.patch(route('publisher.drafts.channels', draft.id), { channels: { [key]: next } });
+            onDraftSaved(data);
+        } catch (e) {
+            setError(errorMessage(e));
+        }
+    }
+
+    async function publishSelected() {
+        const names = targets.map((k) => (k === 'site' ? 'el sitio web' : 'Mercado Libre')).join(' y ');
+        if (!confirm(`¿Publicar «${payload.product?.name}» en ${names}?\n\nSe crearán publicaciones REALES. Antes se valida todo: si una plataforma rechaza el borrador, en esa no se publica nada.`)) return;
+        setSaving(true);
+        setError(null);
+        try {
+            let last = null;
+            for (const channel of targets) {
+                last = (await axios.post(route('publisher.drafts.publish', draft.id), { channel })).data;
+            }
+            onDraftSaved(last);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setSaving(false);
+        }
+    }
+
     const editable = tab !== 'falabella';
     const showEditor = mode === 'edit' && editable;
 
@@ -146,10 +184,24 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
                                 tab === t.key ? 'border-brand-500 text-brand-600 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                             } disabled:opacity-40 disabled:cursor-not-allowed`}>
                             {t.label}
-                            {count(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-red-500 text-white">{count(t.key)}</span>}
-                            {count(t.key) === 0 && warn(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-amber-500 text-white">{warn(t.key)}</span>}
+                            {!isOn(t.key) && <span className="ml-1.5 text-[10px] text-gray-400">(no se publica)</span>}
+                            {isOn(t.key) && count(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-red-500 text-white">{count(t.key)}</span>}
+                            {isOn(t.key) && count(t.key) === 0 && warn(t.key) > 0 && <span className="ml-1.5 text-[10px] px-1.5 rounded-full bg-amber-500 text-white">{warn(t.key)}</span>}
                         </button>
                     ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-xs border-t border-gray-100 dark:border-slate-800">
+                    <span className="text-gray-500">Publicar en:</span>
+                    {[['site', 'Sitio web'], ['mercadolibre', 'Mercado Libre']].map(([k, label]) => (
+                        <label key={k} className="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" checked={isOn(k)} onChange={() => toggleChannel(k)} disabled={locked || ml.running || site.running}
+                                className="rounded border-gray-300 text-brand-500 focus:ring-brand-500" />
+                            <span className={isOn(k) ? '' : 'text-gray-400 line-through'}>{label}</span>
+                        </label>
+                    ))}
+                    <label className="flex items-center gap-1.5 text-gray-400" title="Se suma cuando Falabella habilite la categoría de ropa en tu cuenta">
+                        <input type="checkbox" disabled className="rounded" /> Falabella (próximamente)
+                    </label>
                 </div>
             </div>
 
@@ -194,8 +246,12 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
 
                 {tab === 'falabella' ? (
                     <p className="text-sm text-gray-500">Falabella se integrará más adelante.</p>
-                ) : (
+                ) : isOn(tab) ? (
                     <Issues section={issues(tab)} />
+                ) : (
+                    <p className="mb-4 rounded-lg bg-gray-50 dark:bg-slate-800/60 px-3 py-2 text-xs text-gray-500">
+                        Esta plataforma está desactivada para este borrador: no se publicará ahí y sus avisos no bloquean la aprobación. Actívala arriba cuando quieras publicarla.
+                    </p>
                 )}
 
                 {showEditor ? (
@@ -220,15 +276,25 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
                         <p className="text-xs text-green-700 dark:text-green-400">
                             ✓ Aprobado{draft.approved_by ? ` por ${draft.approved_by}` : ''}{draft.approved_at ? ` el ${new Date(draft.approved_at).toLocaleString('es-CL')}` : ''}
                         </p>
-                        <div className="flex gap-2">
-                            <button onClick={() => publish('site')} disabled={!draft.can_publish || anyPublishing || saving || locked}
-                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed">
-                                {site.running ? 'Publicando…' : site.live > 0 ? 'Actualizar en el sitio' : 'Publicar en el sitio'}
-                            </button>
-                            <button onClick={() => publish('mercadolibre')} disabled={!draft.can_publish || anyPublishing || saving || locked}
-                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#3483fa] text-white hover:bg-[#2968c8] disabled:opacity-40 disabled:cursor-not-allowed">
-                                {ml.running ? 'Publicando…' : ml.live > 0 ? 'Completar / reintentar en Mercado Libre' : 'Publicar en Mercado Libre'}
-                            </button>
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {targets.length > 1 && (
+                                <button onClick={publishSelected} disabled={!draft.can_publish || anyPublishing || saving || locked}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 text-white hover:bg-black dark:bg-white dark:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed">
+                                    Publicar en las {targets.length} activas
+                                </button>
+                            )}
+                            {isOn('site') && (
+                                <button onClick={() => publish('site')} disabled={!draft.can_publish || anyPublishing || saving || locked}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                                    {site.running ? 'Publicando…' : site.live > 0 ? 'Actualizar en el sitio' : targets.length > 1 ? 'Solo en el sitio' : 'Publicar en el sitio'}
+                                </button>
+                            )}
+                            {isOn('mercadolibre') && (
+                                <button onClick={() => publish('mercadolibre')} disabled={!draft.can_publish || anyPublishing || saving || locked}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#3483fa] text-white hover:bg-[#2968c8] disabled:opacity-40 disabled:cursor-not-allowed">
+                                    {ml.running ? 'Publicando…' : ml.live > 0 ? 'Completar / reintentar en Mercado Libre' : targets.length > 1 ? 'Solo en Mercado Libre' : 'Publicar en Mercado Libre'}
+                                </button>
+                            )}
                         </div>
                     </div>
                 ) : dirty ? (

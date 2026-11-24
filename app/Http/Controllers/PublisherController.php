@@ -135,6 +135,7 @@ class PublisherController extends Controller
 
             $conversation->drafts()->create([
                 'product_id' => $conversation->product_id,
+                'enabled_channels' => $draft->enabled_channels,
                 'version' => (int) $conversation->drafts()->max('version') + 1,
                 'source' => 'manual',
                 'seen_by_ai' => false,
@@ -147,14 +148,42 @@ class PublisherController extends Controller
         return response()->json($this->presenter->full($conversation->fresh()));
     }
 
+    /** Elige en qué plataformas se publica este borrador. No toca el contenido: la aprobación se mantiene. */
+    public function channels(Request $request, ListingDraft $draft): JsonResponse
+    {
+        $conversation = $draft->conversation;
+        abort_if($this->isRunning($conversation), 409, 'Claude está trabajando; espera a que termine.');
+        $this->ensureLatest($draft);
+
+        $data = $request->validate(['channels' => ['required', 'array'], 'channels.*' => ['boolean']]);
+
+        $map = $draft->enabledMap();
+        foreach (array_keys($map) as $channel) {
+            if (array_key_exists($channel, $data['channels'])) {
+                $map[$channel] = (bool) $data['channels'][$channel];
+            }
+        }
+
+        if (!in_array(true, $map, true)) {
+            return response()->json(['message' => 'Deja al menos una plataforma activa.'], 422);
+        }
+
+        $draft->update(['enabled_channels' => $map]);
+
+        return response()->json($this->presenter->full($conversation->fresh()));
+    }
+
     public function approve(Request $request, ListingDraft $draft): JsonResponse
     {
         $conversation = $draft->conversation;
         abort_if($this->isRunning($conversation), 409, 'Claude está trabajando; espera a que termine.');
         $this->ensureLatest($draft);
 
+        $enabled = $draft->enabledMap();
         $grouped = $this->validator->validateGrouped($draft->payload, config('publisher.channels'));
-        $errors = collect($grouped)->flatMap(fn ($s) => $s['errors'])->values();
+        $errors = collect($grouped)
+            ->filter(fn ($s, $key) => $key === 'product' || ($enabled[$key] ?? true))
+            ->flatMap(fn ($s) => $s['errors'])->values();
         if ($errors->isNotEmpty()) {
             return response()->json([
                 'message' => 'No se puede aprobar: hay errores por corregir.',
@@ -188,6 +217,10 @@ class PublisherController extends Controller
 
         if ($draft->status !== 'approved' || ListingDraft::hashOf($draft->payload) !== $draft->payload_hash) {
             return response()->json(['message' => 'El borrador debe estar aprobado y sin cambios para publicarlo.'], 422);
+        }
+
+        if (!($draft->enabledMap()[$channel] ?? false)) {
+            return response()->json(['message' => 'Ese canal está desactivado para este borrador: actívalo para publicar ahí.'], 422);
         }
 
         $state = $draft->publishState($channel);

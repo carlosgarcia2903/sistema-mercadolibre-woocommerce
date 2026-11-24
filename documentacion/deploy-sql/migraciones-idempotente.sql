@@ -850,6 +850,15 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_28_120000_create_stock_tables' AS migration, 15 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-29: plataformas elegidas para publicar cada borrador — fase 4/5
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'listing_drafts' AND COLUMN_NAME = 'enabled_channels');
+SET @q := IF(@c = 0, 'ALTER TABLE `listing_drafts` ADD COLUMN `enabled_channels` JSON NULL AFTER `publish_state`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_29_120000_add_enabled_channels_to_listing_drafts_table' AS migration, 16 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

@@ -319,4 +319,122 @@ class PublisherControllerTest extends PublisherTestCase
         $this->assertSame([], Storage::disk('public')->files("publisher/{$c->id}"));
         $this->assertSame(0, $c->messages()->count());
     }
+
+    // ---- Plataformas elegidas para publicar ----
+
+    public function test_all_platforms_are_enabled_by_default(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+
+        $json = $this->getJson("/publicador/conversations/{$c->id}")->json('draft');
+
+        $this->assertSame(['site' => true, 'mercadolibre' => true], $json['enabled_channels']);
+    }
+
+    public function test_a_platform_can_be_turned_off_and_on_without_losing_the_approval(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+        $this->postJson("/publicador/drafts/{$draft->id}/approve")->assertOk();
+        $hash = $draft->fresh()->payload_hash;
+
+        $off = $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])->assertOk()->json('draft');
+
+        $this->assertSame(['site' => true, 'mercadolibre' => false], $off['enabled_channels']);
+        $this->assertSame('approved', $off['status']);                       // no es contenido: la aprobación sigue
+        $this->assertSame($hash, $draft->fresh()->payload_hash);
+        $this->assertTrue($off['can_publish']);
+
+        $on = $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => true]])->json('draft');
+        $this->assertSame(['site' => true, 'mercadolibre' => true], $on['enabled_channels']);
+    }
+
+    public function test_at_least_one_platform_must_stay_on(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['site' => false]])->assertOk();
+
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])
+            ->assertStatus(422)->assertJsonPath('message', 'Deja al menos una plataforma activa.');
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['site' => false, 'mercadolibre' => false]])->assertStatus(422);
+
+        $this->assertSame(['site' => false, 'mercadolibre' => true], $draft->fresh()->enabledMap());
+    }
+
+    public function test_channels_input_is_validated_and_unknown_platforms_are_ignored(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", [])->assertStatus(422);
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['site' => 'quizas']])->assertStatus(422);
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['amazon' => false]])->assertOk();
+
+        $this->assertSame(['site' => true, 'mercadolibre' => true], $draft->fresh()->enabledMap());
+    }
+
+    public function test_a_turned_off_platform_does_not_block_approval(): void
+    {
+        $bad = $this->validDraft();
+        $bad['channels']['mercadolibre']['family_name'] = str_repeat('Body Bebé ', 8);   // título pasado de largo en ML
+        [$c, $draft] = $this->conversationWithDraft(['payload' => $bad, 'payload_hash' => ListingDraft::hashOf($bad)]);
+
+        $this->assertFalse($this->getJson("/publicador/conversations/{$c->id}")->json('draft.approvable'));
+        $this->postJson("/publicador/drafts/{$draft->id}/approve")->assertStatus(422);
+
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])->assertOk();
+
+        $this->assertTrue($this->getJson("/publicador/conversations/{$c->id}")->json('draft.approvable'));
+        $this->postJson("/publicador/drafts/{$draft->id}/approve")->assertOk()->assertJsonPath('draft.status', 'approved');
+    }
+
+    public function test_errors_of_the_product_itself_still_block_even_with_a_platform_off(): void
+    {
+        $bad = $this->validDraft();
+        $bad['product']['variants'][0]['price'] = 0;
+        [$c, $draft] = $this->conversationWithDraft(['payload' => $bad, 'payload_hash' => ListingDraft::hashOf($bad)]);
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])->assertOk();
+
+        $this->postJson("/publicador/drafts/{$draft->id}/approve")->assertStatus(422);
+    }
+
+    public function test_publishing_to_a_turned_off_platform_is_refused(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+        $this->postJson("/publicador/drafts/{$draft->id}/approve")->assertOk();
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])->assertOk();
+
+        $this->postJson("/publicador/drafts/{$draft->id}/publish", ['channel' => 'mercadolibre'])
+            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'desactivado'));
+        $this->assertSame(0, \App\Models\ChannelListing::where('platform', 'mercadolibre')->count());
+    }
+
+    public function test_the_choice_carries_over_to_the_next_versions(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['mercadolibre' => false]])->assertOk();
+
+        // Una edición manual crea la v2…
+        $edited = $this->validDraft();
+        $edited['channels']['site']['seo_title'] = 'Otro título';
+        $this->patchJson("/publicador/drafts/{$draft->id}", ['payload' => $edited])->assertOk();
+        $this->assertSame(['site' => true, 'mercadolibre' => false], $c->drafts()->where('version', 2)->first()->enabledMap());
+
+        // …y una versión nueva de Claude (save_draft) crea la v3.
+        $this->fakeClaude([$this->claude([$this->toolUse('t', 'save_draft', $this->validDraft())], 'tool_use'), $this->claude([$this->text('ok')])]);
+        $this->postJson("/publicador/conversations/{$c->id}/messages", ['text' => 'cámbialo'])->assertOk();
+
+        $this->assertSame(['site' => true, 'mercadolibre' => false], $c->drafts()->where('version', 3)->first()->enabledMap());
+    }
+
+    public function test_the_choice_cannot_change_while_claude_is_working_or_on_an_old_version(): void
+    {
+        [$c, $draft] = $this->conversationWithDraft();
+        $c->drafts()->create(['version' => 2, 'source' => 'ai', 'payload' => $this->validDraft(), 'status' => 'draft']);
+
+        $this->patchJson("/publicador/drafts/{$draft->id}/channels", ['channels' => ['site' => false]])->assertStatus(409);
+
+        $c->update(['state' => 'running']);
+        $latest = $c->drafts()->where('version', 2)->first();
+        $this->patchJson("/publicador/drafts/{$latest->id}/channels", ['channels' => ['site' => false]])->assertStatus(409);
+    }
 }
+

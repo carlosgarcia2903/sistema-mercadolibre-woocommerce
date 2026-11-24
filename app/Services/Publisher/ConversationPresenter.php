@@ -118,7 +118,11 @@ class ConversationPresenter
     {
         $payload = $d->payload;
         $grouped = $this->validator->validateGrouped($payload, config('publisher.channels'));
-        $hasErrors = collect($grouped)->contains(fn ($s) => !empty($s['errors']));
+        $enabled = $d->enabledMap();
+        // Lo que está desactivado no se publica, así que sus errores no bloquean la aprobación.
+        $hasErrors = collect($grouped)
+            ->filter(fn ($s, $key) => $key === 'product' || ($enabled[$key] ?? true))
+            ->contains(fn ($s) => !empty($s['errors']));
 
         return [
             'id' => $d->id,
@@ -129,6 +133,7 @@ class ConversationPresenter
             'approved_by' => $d->approved_by ? optional($d->approver)->name : null,
             'payload' => $payload,
             'validation' => $grouped,
+            'enabled_channels' => $enabled,
             'approvable' => !$hasErrors && $d->status !== 'approved',
             'can_publish' => $d->status === 'approved' && ListingDraft::hashOf($payload) === $d->payload_hash,
             'publish' => $d->publish_state ?? new \stdClass(),

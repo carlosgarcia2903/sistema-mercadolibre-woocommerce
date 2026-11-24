@@ -49,6 +49,7 @@ class SaveDraftTool implements PublisherTool
 
             return $conversation->drafts()->create([
                 'product_id' => $conversation->product_id,
+                'enabled_channels' => $conversation->drafts()->reorder('version', 'desc')->first()?->enabled_channels,
                 'version' => $version,
                 'payload' => $input,
                 'status' => 'draft',
