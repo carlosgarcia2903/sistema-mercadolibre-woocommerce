@@ -61,7 +61,7 @@ export default function Index({ conversations, activeId: initialActive, options 
 
     // Mientras Claude trabaja se consulta cada 2 s solo lo nuevo (mensajes y borrador si cambió).
     const running = data?.state === 'running';
-    const publishing = draft?.publish?.mercadolibre?.state === 'running';
+    const publishing = Object.values(draft?.publish || {}).some((p) => p?.state === 'running');
     useEffect(() => {
         if (!(running || publishing) || !data?.id) return;
         const id = data.id;

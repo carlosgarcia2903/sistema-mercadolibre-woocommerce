@@ -40,6 +40,13 @@ class CatalogMaterializer
                 'description' => $data['description'] ?? null,
                 'seo_title' => $site['seo_title'] ?? $product->seo_title,
                 'seo_description' => $site['meta_description'] ?? $product->seo_description,
+                // Contenido propio de la ficha del sitio; la API lo entrega ya saneado.
+                'attributes' => array_merge((array) $product->attributes, ['site' => array_filter([
+                    'description_html' => $site['description_html'] ?? null,
+                    'bullets' => $site['bullets'] ?? null,
+                    'faq' => $site['faq'] ?? null,
+                    'focus_keyword' => $site['focus_keyword'] ?? null,
+                ], fn ($v) => $v !== null)]),
             ]);
             if (!$product->slug) {
                 $product->slug = $this->uniqueSlug($site['slug'] ?? $data['name'], $product->id);

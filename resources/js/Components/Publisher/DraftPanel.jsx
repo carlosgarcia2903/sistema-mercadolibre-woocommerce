@@ -82,21 +82,33 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
         }
     }
 
-    const mlState = draft.publish?.mercadolibre || null;
-    const publishing = mlState?.state === 'running';
-    const mlListings = (draft.listings || []).filter((l) => l.platform === 'mercadolibre');
-    const liveCount = mlListings.filter((l) => l.external_id).length;
+    const info = (channel) => {
+        const state = draft.publish?.[channel] || null;
+        const listings = (draft.listings || []).filter((l) => l.platform === channel);
+        return { state, listings, running: state?.state === 'running', live: listings.filter((l) => l.external_id).length };
+    };
+    const ml = info('mercadolibre');
+    const site = info('site');
+    const anyPublishing = ml.running || site.running;
 
-    async function publish() {
+    async function publish(channel) {
         const variants = payload.product?.variants || [];
-        const title = payload.channels?.mercadolibre?.family_name;
-        const pending = variants.length - liveCount;
-        const lines = variants.map((v) => `• ${[v.size, v.color].filter(Boolean).join(' / ') || 'Única'} — ${fmtCLP(v.price)}${v.stock != null ? ` · stock ${v.stock}` : ''}`).join('\n');
-        if (!confirm(`¿Publicar en Mercado Libre?\n\n«${title}»\n${lines}\n\nSe crearán publicaciones REALES, visibles para compradores (${pending > 0 ? pending : variants.length} ítem(s)). Antes se valida todo con Mercado Libre: si algo falla, no se publica nada.`)) return;
+        let question;
+        if (channel === 'mercadolibre') {
+            const title = payload.channels?.mercadolibre?.family_name;
+            const pending = variants.length - ml.live;
+            const lines = variants.map((v) => `• ${[v.size, v.color].filter(Boolean).join(' / ') || 'Única'} — ${fmtCLP(v.price)}${v.stock != null ? ` · stock ${v.stock}` : ''}`).join('\n');
+            question = `¿Publicar en Mercado Libre?\n\n«${title}»\n${lines}\n\nSe crearán publicaciones REALES, visibles para compradores (${pending > 0 ? pending : variants.length} ítem(s)). Antes se valida todo con Mercado Libre: si algo falla, no se publica nada.`;
+        } else {
+            question = site.live > 0
+                ? `¿Actualizar la ficha de «${payload.product?.name}» en el sitio web con la versión aprobada?`
+                : `¿Publicar «${payload.product?.name}» en el sitio web?\n\nQuedará activo en el catálogo y la API del sitio lo entregará (siempre que tenga stock).`;
+        }
+        if (!confirm(question)) return;
         setSaving(true);
         setError(null);
         try {
-            const { data } = await axios.post(route('publisher.drafts.publish', draft.id), { channel: 'mercadolibre' });
+            const { data } = await axios.post(route('publisher.drafts.publish', draft.id), { channel });
             onDraftSaved(data);
         } catch (e) {
             setError(errorMessage(e));
@@ -142,24 +154,24 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
             </div>
 
             <div className="flex-1 overflow-y-auto p-4">
-                {(mlState || mlListings.length > 0) && (
-                    <div className="mb-4 rounded-lg border border-gray-200 dark:border-slate-700 text-xs">
+                {[['mercadolibre', 'Mercado Libre', ml], ['site', 'el sitio web', site]].map(([key, label, c]) => (c.state || c.listings.length > 0) && (
+                    <div key={key} className="mb-4 rounded-lg border border-gray-200 dark:border-slate-700 text-xs">
                         <div className="px-3 py-2 flex items-center justify-between bg-gray-50 dark:bg-slate-800/60 rounded-t-lg">
-                            <span className="font-medium">Publicación en Mercado Libre</span>
-                            {publishing && <span className="flex items-center gap-1.5 text-amber-600"><span className="inline-block w-3 h-3 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" /> Publicando…</span>}
-                            {mlState?.state === 'done' && <span className="text-green-600">✓ Listo</span>}
-                            {mlState?.state === 'failed' && <span className="text-red-600">Con problemas</span>}
+                            <span className="font-medium">Publicación en {label}</span>
+                            {c.running && <span className="flex items-center gap-1.5 text-amber-600"><span className="inline-block w-3 h-3 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" /> Publicando…</span>}
+                            {c.state?.state === 'done' && <span className="text-green-600">✓ Listo</span>}
+                            {c.state?.state === 'failed' && <span className="text-red-600">Con problemas</span>}
                         </div>
-                        {mlState?.message && !publishing && (
-                            <p className={`px-3 py-2 whitespace-pre-wrap ${mlState.state === 'failed' ? 'text-red-700 dark:text-red-300' : 'text-gray-600 dark:text-gray-300'}`}>{mlState.message}</p>
+                        {c.state?.message && !c.running && (
+                            <p className={`px-3 py-2 whitespace-pre-wrap ${c.state.state === 'failed' ? 'text-red-700 dark:text-red-300' : 'text-gray-600 dark:text-gray-300'}`}>{c.state.message}</p>
                         )}
-                        {mlListings.length > 0 && (
+                        {c.listings.length > 0 && (
                             <ul className="divide-y divide-gray-100 dark:divide-slate-800">
-                                {mlListings.map((l) => (
+                                {c.listings.map((l) => (
                                     <li key={l.id} className="px-3 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="truncate">{l.variant}</span>
+                                        <span className="truncate">{key === 'site' ? 'Ficha del producto' : l.variant}</span>
                                         <span className="flex items-center gap-2 shrink-0">
-                                            {l.error && <span className="text-red-500 max-w-[200px] truncate" title={l.error}>{l.error}</span>}
+                                            {l.error && key !== 'site' && <span className="text-red-500 max-w-[200px] truncate" title={l.error}>{l.error}</span>}
                                             <span className={`px-1.5 py-0.5 rounded ${l.external_id ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : l.status === 'error' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300'}`}>
                                                 {l.external_id ? (l.status === 'live' ? 'Publicado' : l.status) : l.status === 'error' ? 'Error' : 'Pendiente'}
                                             </span>
@@ -170,7 +182,7 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
                             </ul>
                         )}
                     </div>
-                )}
+                ))}
 
                 {(payload.open_questions || []).length > 0 && (
                     <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
@@ -209,11 +221,14 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
                             ✓ Aprobado{draft.approved_by ? ` por ${draft.approved_by}` : ''}{draft.approved_at ? ` el ${new Date(draft.approved_at).toLocaleString('es-CL')}` : ''}
                         </p>
                         <div className="flex gap-2">
-                            <button onClick={publish} disabled={!draft.can_publish || publishing || saving || locked}
-                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#3483fa] text-white hover:bg-[#2968c8] disabled:opacity-40 disabled:cursor-not-allowed">
-                                {publishing ? 'Publicando…' : liveCount > 0 ? 'Completar / reintentar en Mercado Libre' : 'Publicar en Mercado Libre'}
+                            <button onClick={() => publish('site')} disabled={!draft.can_publish || anyPublishing || saving || locked}
+                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                                {site.running ? 'Publicando…' : site.live > 0 ? 'Actualizar en el sitio' : 'Publicar en el sitio'}
                             </button>
-                            <button disabled title="El sitio web se activa en la siguiente fase" className="px-3 py-1.5 rounded-lg text-xs bg-gray-100 dark:bg-slate-800 text-gray-400 cursor-not-allowed">Publicar en el sitio</button>
+                            <button onClick={() => publish('mercadolibre')} disabled={!draft.can_publish || anyPublishing || saving || locked}
+                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#3483fa] text-white hover:bg-[#2968c8] disabled:opacity-40 disabled:cursor-not-allowed">
+                                {ml.running ? 'Publicando…' : ml.live > 0 ? 'Completar / reintentar en Mercado Libre' : 'Publicar en Mercado Libre'}
+                            </button>
                         </div>
                     </div>
                 ) : dirty ? (

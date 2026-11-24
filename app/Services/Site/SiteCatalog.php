@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Services\Site;
+
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Support\HtmlSanitizer;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+
+/**
+ * Lo que el sitio web puede ver del catálogo maestro y cómo se le entrega. Regla de oro:
+ * solo datos pensados para el público. Nunca costos, precio mayorista, stock exacto ni
+ * ids de otras plataformas.
+ */
+class SiteCatalog
+{
+    /** Productos del catálogo publicados en el sitio (y con stock, si así se configuró). */
+    public function visible(): Builder
+    {
+        return Product::catalog()
+            ->where('status', 'active')
+            ->whereNotNull('slug')
+            ->when(config('site.hide_out_of_stock'), fn ($q) => $q->whereHas('variants', fn ($v) => $v->where('stock', '>', 0)));
+    }
+
+    public function canonicalPath(Product $p): string
+    {
+        return str_replace('{slug}', $p->slug, config('site.product_path'));
+    }
+
+    public function canonicalUrl(Product $p): ?string
+    {
+        $base = config('site.public_url');
+
+        return $base ? $base . $this->canonicalPath($p) : null;
+    }
+
+    public function summary(Product $p): array
+    {
+        $prices = $this->prices($p);
+        $cover = $p->images->first();
+
+        return [
+            'slug' => $p->slug,
+            'name' => $p->name,
+            'brand' => $p->brand,
+            'gender' => $p->gender,
+            'age_group' => $p->age_group,
+            'price_from' => $prices ? min($prices) : null,
+            'price_to' => $prices ? max($prices) : null,
+            'in_stock' => $p->variants->contains(fn ($v) => $v->stock > 0),
+            'image' => $cover ? $this->image($p, $cover) : null,
+            'canonical_path' => $this->canonicalPath($p),
+            'updated_at' => $p->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public function detail(Product $p): array
+    {
+        $site = (array) ($p->attributes['site'] ?? []);
+        $html = ($site['description_html'] ?? null) !== null && trim(strip_tags((string) $site['description_html'])) !== ''
+            ? HtmlSanitizer::clean($site['description_html'])
+            : HtmlSanitizer::fromPlainText($p->description);
+
+        return $this->summary($p) + [
+            'material' => $p->material,
+            'description' => $p->description,
+            'description_html' => $html,
+            'bullets' => array_values(array_map('strval', (array) ($site['bullets'] ?? []))),
+            'faq' => collect($site['faq'] ?? [])
+                ->filter(fn ($f) => !empty($f['question']) && !empty($f['answer']))
+                ->map(fn ($f) => ['question' => (string) $f['question'], 'answer' => (string) $f['answer']])
+                ->values()->all(),
+            'images' => $p->images->map(fn ($i) => $this->image($p, $i))->values()->all(),
+            'variants' => $p->variants->map(fn (ProductVariant $v) => [
+                'id' => $v->id,
+                'sku' => $v->sku,
+                'size' => $v->size,
+                'color' => $v->color !== '' ? $v->color : null,
+                'price' => (int) round($v->sale_price),
+                'in_stock' => $v->stock > 0,
+            ])->values()->all(),
+            'seo' => [
+                'title' => $p->seo_title ?: $p->name,
+                'description' => $p->seo_description ?: Str::limit(trim(strip_tags($html)), 160),
+                'canonical_path' => $this->canonicalPath($p),
+                'canonical_url' => $this->canonicalUrl($p),
+                'json_ld' => $this->jsonLd($p),
+            ],
+        ];
+    }
+
+    /** Datos estructurados schema.org/Product listos para incrustar en la ficha. */
+    public function jsonLd(Product $p): array
+    {
+        $variants = $p->variants;
+        $prices = $this->prices($p);
+        $inStock = $variants->contains(fn ($v) => $v->stock > 0);
+        $availability = 'https://schema.org/' . ($inStock ? 'InStock' : 'OutOfStock');
+
+        $offers = count($prices) <= 1 || min($prices) === max($prices)
+            ? ['@type' => 'Offer', 'priceCurrency' => 'CLP', 'price' => $prices ? min($prices) : 0, 'availability' => $availability]
+            : ['@type' => 'AggregateOffer', 'priceCurrency' => 'CLP', 'lowPrice' => min($prices), 'highPrice' => max($prices), 'offerCount' => $variants->count(), 'availability' => $availability];
+
+        if ($url = $this->canonicalUrl($p)) {
+            $offers['url'] = $url;
+        }
+
+        return array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            'name' => $p->name,
+            'description' => $p->seo_description ?: Str::limit(trim((string) $p->description), 160),
+            'image' => $p->images->map(fn ($i) => $i->url())->values()->all() ?: null,
+            'brand' => $p->brand ? ['@type' => 'Brand', 'name' => $p->brand] : null,
+            'material' => $p->material,
+            'sku' => $variants->count() === 1 ? $variants->first()->sku : null,
+            'url' => $this->canonicalUrl($p),
+            'offers' => $offers,
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** @return int[] precios de las variantes con stock (o de todas si ninguna tiene) */
+    protected function prices(Product $p): array
+    {
+        $available = $p->variants->filter(fn ($v) => $v->stock > 0);
+        $pool = $available->isNotEmpty() ? $available : $p->variants;
+
+        return $pool->map(fn ($v) => (int) round($v->sale_price))->values()->all();
+    }
+
+    protected function image(Product $p, $image): array
+    {
+        return [
+            'url' => $image->url(),
+            'alt' => $image->alt_text ?: $p->name,
+            'width' => $image->width,
+            'height' => $image->height,
+        ];
+    }
+}

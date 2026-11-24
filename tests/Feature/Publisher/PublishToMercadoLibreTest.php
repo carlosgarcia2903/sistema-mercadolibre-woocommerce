@@ -330,7 +330,7 @@ class PublishToMercadoLibreTest extends PublisherTestCase
         $draft->update(['payload' => $payload]); // el hash ya no coincide
         $this->assertBlocked($draft, 'cambió después de aprobarse');
 
-        $this->assertBlocked($this->approvedDraft(), 'todavía no se puede publicar', 'site');
+        $this->assertBlocked($this->approvedDraft(), 'todavía no se puede publicar', 'falabella');
         $this->assertCount(0, $this->createdBodies());
         $this->assertSame(0, Product::catalog()->count());
     }
@@ -382,7 +382,7 @@ class PublishToMercadoLibreTest extends PublisherTestCase
         $draft->update(['status' => 'approved', 'payload_hash' => 'otro']);
         $this->postJson("/publicador/drafts/{$draft->id}/publish", ['channel' => 'mercadolibre'])->assertStatus(422);
 
-        $this->postJson("/publicador/drafts/{$draft->id}/publish", ['channel' => 'site'])->assertStatus(422);
+        $this->postJson("/publicador/drafts/{$draft->id}/publish", ['channel' => 'falabella'])->assertStatus(422);
         $this->postJson("/publicador/drafts/{$draft->id}/publish", [])->assertStatus(422);
         $this->assertCount(0, $this->createdBodies());
     }

@@ -48,6 +48,11 @@ class PublishDraft implements ShouldQueue
             return;
         }
 
+        if (!empty($r['summary'])) {
+            $draft->setPublishState($this->platform, 'done', $r['summary']);
+            return;
+        }
+
         $draft->setPublishState($this->platform, 'done',
             $r['published'] . ' ítem(s) publicado(s)' . ($r['already'] ? " ({$r['already']} ya estaban publicados)" : '') . '.');
     }

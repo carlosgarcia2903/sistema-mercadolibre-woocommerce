@@ -4,6 +4,7 @@ namespace App\Services\Publisher;
 
 use App\Models\ChannelListing;
 use App\Models\ListingDraft;
+use App\Models\Product;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MlItemBuilder;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  */
 class DraftPublisher
 {
-    const PLATFORMS = ['mercadolibre'];
+    const PLATFORMS = ['mercadolibre', 'site'];
 
     public function __construct(
         protected CatalogMaterializer $materializer,
@@ -40,6 +41,10 @@ class DraftPublisher
             $product = $this->materializer->fromDraft($draft);
         } catch (ValidationException $e) {
             throw new PublishBlockedException($e->validator->errors()->first());
+        }
+
+        if ($platform === 'site') {
+            return $this->publishToSite($product);
         }
 
         $built = $this->builder->build($draft, $product);
@@ -98,6 +103,45 @@ class DraftPublisher
         }
 
         return ['published' => $published, 'already' => $already, 'failed' => count($errors), 'errors' => $errors];
+    }
+
+    /**
+     * El sitio lee el catálogo en vivo, así que publicar es dejar el producto activo con el
+     * contenido aprobado (la materialización ya lo actualizó). Repetirlo actualiza la ficha.
+     */
+    protected function publishToSite(Product $product): array
+    {
+        $channel = $this->channels->for('site');
+        $payload = ['product_id' => $product->id];
+
+        $check = $channel->validate($payload);
+        if (!$check->ok) {
+            throw new PublishBlockedException("No se publicó en el sitio:\n- " . implode("\n- ", $check->messages()));
+        }
+
+        $listing = ChannelListing::firstOrNew(['product_id' => $product->id, 'platform' => 'site', 'variant_id' => null]);
+        $wasLive = (bool) $listing->external_id;
+
+        $result = $channel->publish($payload);
+        $where = $result->url ?: $product->slug;
+
+        $listing->fill([
+            'status' => 'live',
+            'external_id' => $result->externalId,
+            'external_url' => $result->url,
+            'last_payload' => $payload,
+            'last_error' => $result->warnings ? implode(' · ', array_column($result->warnings, 'message')) : null,
+            'published_at' => $listing->published_at ?? now(),
+        ])->save();
+
+        return [
+            'published' => $wasLive ? 0 : 1,
+            'already' => 0,
+            'failed' => 0,
+            'errors' => [],
+            'summary' => ($wasLive ? 'Ficha del sitio actualizada: ' : 'Publicado en el sitio: ') . $where . '.'
+                . ($result->warnings ? "\nAvisos:\n- " . implode("\n- ", array_column($result->warnings, 'message')) : ''),
+        ];
     }
 
     protected function assertApproved(ListingDraft $draft): void

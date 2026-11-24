@@ -188,7 +188,7 @@ Formato: **Objetivo · Entregables · Criterios de aceptación · Notas**. `[ ]`
 - Prueba controlada: publicar 1 producto real de bajo riesgo, verificar en ML, pausarlo/cerrarlo.
 **Aceptación:** publicación visible en ML con fotos, atributos, variaciones y stock correctos; reintento tras error no duplica; todos los errores de ML se muestran en español.
 
-### [ ] Fase 6 — API pública para el sitio nuevo (1–2 sesiones, Sonnet)
+### [x] Fase 6 — API pública para el sitio nuevo (construida 27-nov-2026) (1–2 sesiones, Sonnet)
 **Objetivo:** que el sitio nuevo se alimente del sistema.
 **Entregables:**
 - API de **solo lectura** versionada: `GET /api/v1/products`, `/products/{slug}`, `/categories`, filtros y paginación; token de acceso (Sanctum o API key propia), CORS restringido al dominio del sitio, caché HTTP (ETag) y respuesta con SEO listo (`seo_title`, `meta_description`, `slug`, `json_ld`, imágenes con alt).
@@ -314,3 +314,10 @@ Ejecutado con `php artisan publisher:probe` (solo lectura). Respuestas crudas en
 - Decisiones: el producto queda en `draft` en el catálogo (el sitio solo mostrará `active`, Fase 6); stock obligatorio (≥1) por variante; fotos de la conversación → catálogo (mínimo 500 px, si no, bloquea con un mensaje claro y no deja nada creado); no se envía `shipping` (se respeta la configuración de la cuenta; ML ya avisó que la cuenta no tiene Mercado Envíos 1 activado).
 - **Sin verificar contra Mercado Libre real** (se probó con respuestas simuladas): `POST /items` real con `family_name` y fotos por `id`, la subida `POST /pictures/items/upload` (forma de la respuesta), `POST /items/{id}/description`. Se confirman en la primera publicación real de prueba, que se hará solo con la autorización explícita del usuario (producto de bajo riesgo, precio y stock indicados por él) y se pausará/cerrará después.
 - Tests: 19 nuevos (`PublishToMercadoLibreTest`) que cubren materialización, cuerpos de ítem, fotos (URL y subida), bloqueos, validación previa, fallo parcial con reintento, idempotencia, job y endpoint.
+
+**Fase 6 — notas de implementación (27-nov-2026):**
+- API `/api/v1` (`products`, `products/{slug}`, `facets`, `sitemap`) con clave `SITE_API_TOKEN`, ETag/304, CORS por `SITE_ALLOWED_ORIGIN`, throttle y respuestas JSON siempre; contrato en `documentacion/api-sitio.md`. `SiteCatalog` centraliza qué sale (y qué no); `HtmlSanitizer` limpia el HTML de la IA (11 vectores de ataque probados). `SitePublisher` + rama `site` en `DraftPublisher`: publicar en el sitio activa el producto y avisa por webhook opcional; republicar actualiza la ficha y conserva el slug.
+- Diferencias con el plan: no hay `/categories` (el catálogo maestro aún no tiene categorías; se ofrece `/facets` y se avisa en el contrato); se usa clave propia en vez de Sanctum (el sitio la usa solo desde su servidor); el stock se expone solo como `in_stock`.
+- El contenido propio de la ficha (HTML, bullets, FAQ, palabra clave) se guarda en `products.attributes.site` al materializar el borrador.
+- Tests: 22 de la API, 15 del saneador, 11 de publicación en el sitio (incluye el recorrido borrador aprobado → producto activo → API).
+- **Pendiente:** el front del sitio es un proyecto aparte (usar SSR/SSG y `documentacion/api-sitio.md`); definir `SITE_API_TOKEN`, `SITE_PUBLIC_URL` y, si se quiere, el webhook en el `.env` de producción.
