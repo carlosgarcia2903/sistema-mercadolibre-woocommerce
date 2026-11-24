@@ -141,4 +141,29 @@ class PublisherJobTest extends PublisherTestCase
     {
         $this->artisan('publisher:try')->assertFailed();
     }
+
+    public function test_a_missing_credit_balance_is_explained_in_plain_spanish(): void
+    {
+        $this->fakeClaude([$this->apiError(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.')]);
+        $c = $this->conversation();
+
+        RunPublisherTurn::dispatchSync($c->id);
+
+        $c->refresh();
+        $this->assertSame('error', $c->state);
+        $this->assertStringContainsString('no tiene saldo', $c->error);
+        $this->assertStringNotContainsString('{', $c->error);        // sin volcar el JSON crudo
+        $this->assertCount(1, $this->anthropicRequests);              // no se reintenta
+    }
+
+    public function test_other_bad_requests_show_only_the_error_text_not_the_raw_json(): void
+    {
+        $this->fakeClaude([$this->apiError(400, 'invalid_request_error', 'messages.0.content: Input should be a valid list')]);
+        $c = $this->conversation();
+
+        RunPublisherTurn::dispatchSync($c->id);
+
+        $this->assertSame('Claude rechazó la solicitud: messages.0.content: Input should be a valid list', $c->fresh()->error);
+    }
 }
+

@@ -27,7 +27,9 @@ class ApiErrorMapper
             $e instanceof AuthenticationException => self::fatal('La clave de Claude (ANTHROPIC_API_KEY) no es válida o fue revocada. Crea una nueva en console.anthropic.com y actualiza el .env.'),
             $e instanceof PaymentRequiredException => self::fatal('La cuenta de Anthropic no tiene saldo o hay un problema de facturación. Revisa console.anthropic.com → Billing.'),
             $e instanceof PermissionDeniedException => self::fatal('La clave de Claude no tiene permiso para usar este modelo (' . config('publisher.model') . ').'),
-            $e instanceof BadRequestException => self::fatal('Claude rechazó la solicitud: ' . $e->getMessage()),
+            // Anthropic informa la falta de saldo como un 400 (no como 402).
+            self::mentions($e, 'credit balance') => self::fatal('La cuenta de Anthropic no tiene saldo. Compra créditos en console.anthropic.com → Plans & Billing y vuelve a escribir tu mensaje.'),
+            $e instanceof BadRequestException => self::fatal('Claude rechazó la solicitud: ' . self::innerMessage($e)),
             $e instanceof RateLimitException => self::transient('Claude pidió bajar la velocidad (límite de uso). Se reintentará en un momento.'),
             $e instanceof OverloadedException,
             $e instanceof InternalServerException,
@@ -37,6 +39,21 @@ class ApiErrorMapper
             $e instanceof APITimeoutException => self::transient('No se pudo conectar con Claude. Se reintentará en un momento.'),
             default => self::fatal('Ocurrió un error inesperado con Claude: ' . $e->getMessage()),
         };
+    }
+
+    protected static function mentions(Throwable $e, string $needle): bool
+    {
+        return stripos($e->getMessage(), $needle) !== false;
+    }
+
+    /** El SDK arma el mensaje con todo el cuerpo JSON de la respuesta; al usuario le sirve solo el texto del error. */
+    protected static function innerMessage(Throwable $e): string
+    {
+        if (preg_match_all('/"message":\s*"((?:[^"\\\\]|\\\\.)*)"/', $e->getMessage(), $m) && $m[1]) {
+            return stripcslashes(end($m[1]));
+        }
+
+        return $e->getMessage();
     }
 
     protected static function fatal(string $message): array

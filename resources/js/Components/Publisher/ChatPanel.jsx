@@ -15,6 +15,13 @@ export default function ChatPanel({ data, onSend, sending, blockedReason, maxIma
     const fileRef = useRef(null);
 
     const running = data.state === 'running';
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+        setSlow(false);
+        if (!running) return;
+        const t = setTimeout(() => setSlow(true), 75000);
+        return () => clearTimeout(t);
+    }, [running, data.id]);
 
     useEffect(() => {
         endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -106,6 +113,11 @@ export default function ChatPanel({ data, onSend, sending, blockedReason, maxIma
                                 <span className="inline-block w-3 h-3 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
                                 <span>Claude está trabajando…</span>
                             </div>
+                            {slow && (
+                                <p className="mt-2 text-[11px] text-amber-600 max-w-xs">
+                                    Lleva más de un minuto. Una respuesta normal tarda de 30 a 90 segundos. Si no avanza, puede que el proceso que ejecuta la cola no esté corriendo (en local: <code>php artisan queue:work</code>).
+                                </p>
+                            )}
                             {data.activity?.length > 0 && (
                                 <ul className="mt-1 text-[11px] text-gray-400 space-y-0.5">
                                     {data.activity.map((t) => <li key={t}>{TOOL_DOING[t] || t}</li>)}
