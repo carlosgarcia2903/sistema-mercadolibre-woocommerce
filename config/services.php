@@ -55,6 +55,10 @@ return [
         'url' => env('FALABELLA_URL', 'https://sellercenter-api.falabella.com'),
         'user_id' => env('FALABELLA_USER_ID'),
         'api_key' => env('FALABELLA_API_KEY'),
+        // Código de operación del país en BusinessUnit (Chile: facl).
+        'operator_code' => env('FALABELLA_OPERATOR_CODE', 'facl'),
+        // La documentación solo muestra el XML crudo en el body con este tipo de contenido.
+        'post_content_type' => env('FALABELLA_POST_CONTENT_TYPE', 'application/x-www-form-urlencoded'),
     ],
 
     'paris' => [

@@ -172,6 +172,103 @@ class FalabellaService
         return base64_decode($file) ?: null;
     }
 
+    // ---- Catálogo y feeds (publicación) ----
+
+    /**
+     * Petición firmada con manejo de errores propio. La firma se calcula solo sobre los
+     * parámetros de la URL: el body XML de los POST no entra en ella. Un ErrorResponse o un
+     * HTTP de error se convierte en FalabellaApiException con el mensaje que da Falabella.
+     */
+    public function request(string $method, string $action, array $extra = [], ?string $xml = null): array
+    {
+        $url = $this->baseUrl . '/?' . http_build_query($this->buildParams($action, $extra), '', '&', PHP_QUERY_RFC3986);
+
+        $response = $method === 'POST'
+            ? $this->client()->timeout(60)->withBody((string) $xml, (string) config('services.falabella.post_content_type'))->post($url)
+            : $this->client()->timeout(30)->get($url);
+
+        $json = $response->json();
+
+        if ($response->failed() || isset($json['ErrorResponse'])) {
+            $head = $json['ErrorResponse']['Head'] ?? [];
+
+            throw new FalabellaApiException(
+                (string) ($head['ErrorMessage'] ?? "Falabella respondió HTTP {$response->status()} ({$action})."),
+                (string) ($head['ErrorCode'] ?? ''),
+                $response->status(),
+            );
+        }
+
+        return is_array($json) ? $json : [];
+    }
+
+    public function getCategoryTree(): array
+    {
+        return $this->request('GET', 'GetCategoryTree');
+    }
+
+    public function getCategoryAttributes(string $categoryId): array
+    {
+        return $this->request('GET', 'GetCategoryAttributes', ['PrimaryCategory' => $categoryId]);
+    }
+
+    public function getBrands(): array
+    {
+        return $this->request('GET', 'GetBrands');
+    }
+
+    public function feedStatus(string $feedId): array
+    {
+        return $this->request('GET', 'FeedStatus', ['FeedID' => $feedId]);
+    }
+
+    /** Las cuatro llamadas que generan feed: devuelven el ID del feed para seguirlo con FeedStatus. */
+    public function productCreate(string $xml): string
+    {
+        return $this->asyncPost('ProductCreate', $xml);
+    }
+
+    public function productUpdate(string $xml): string
+    {
+        return $this->asyncPost('ProductUpdate', $xml);
+    }
+
+    public function updateStock(string $xml): string
+    {
+        return $this->asyncPost('UpdateStock', $xml);
+    }
+
+    public function image(string $xml): string
+    {
+        return $this->asyncPost('Image', $xml);
+    }
+
+    protected function asyncPost(string $action, string $xml): string
+    {
+        $limiter = app(FalabellaRateLimiter::class);
+        $limiter->assertAvailable();
+
+        $json = $this->request('POST', $action, [], $xml);
+        $limiter->record($action);
+
+        return $this->feedIdFrom($json, $action);
+    }
+
+    /** UpdateStock informa el feed en otro campo que el resto de endpoints (así lo advierte la documentación). */
+    protected function feedIdFrom(array $json, string $action): string
+    {
+        $id = data_get($json, 'SuccessResponse.Head.RequestId')
+            ?: data_get($json, 'SuccessResponse.Body.Feed')
+            ?: data_get($json, 'SuccessResponse.Body.feed')
+            ?: data_get($json, 'SuccessResponse.Body.FeedId');
+
+        if (!is_string($id) || $id === '') {
+            throw new FalabellaApiException("Falabella aceptó {$action} pero no devolvió el ID del feed.");
+        }
+
+        return $id;
+    }
+
     /**
      * Normaliza respuestas que pueden venir como objeto único o como lista.
      */

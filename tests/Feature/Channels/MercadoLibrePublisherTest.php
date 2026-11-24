@@ -256,6 +256,7 @@ class MercadoLibrePublisherTest extends TestCase
 
         $this->assertInstanceOf(MercadoLibrePublisher::class, $manager->for('mercadolibre'));
         $this->assertSame(['mercadolibre', 'falabella', 'site'], $manager->platforms());
+        $this->assertInstanceOf(\App\Services\Channels\FalabellaPublisher::class, $manager->for('falabella'));
 
         $this->expectException(InvalidArgumentException::class);
         $manager->for('paris');
@@ -263,10 +264,17 @@ class MercadoLibrePublisherTest extends TestCase
 
     public function test_unbuilt_channels_fail_loudly(): void
     {
-        $falabella = app(ChannelManager::class)->for('falabella');
-        $this->assertSame('falabella', $falabella->platform());
+        // Hoy todos los canales activos tienen adaptador; la base `UnimplementedPublisher` sigue
+        // fallando fuerte para cualquier canal futuro que se registre sin terminar.
+        $future = new class extends \App\Services\Channels\UnimplementedPublisher {
+            public function platform(): string
+            {
+                return 'futuro';
+            }
+        };
+        $this->assertSame('futuro', $future->platform());
 
         $this->expectException(ChannelNotImplementedException::class);
-        $falabella->validate([]);
+        $future->validate([]);
     }
 }

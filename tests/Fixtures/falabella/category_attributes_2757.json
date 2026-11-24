@@ -1,0 +1,2538 @@
+{
+ "SuccessResponse": {
+  "Head": {
+   "RequestId": "",
+   "RequestAction": "GetCategoryAttributes",
+   "ResponseType": "Attributes",
+   "Timestamp": "2026-11-23T21:49:12-0300"
+  },
+  "Body": {
+   "Attribute": [
+    {
+     "Label": "Cantidad de paquetes",
+     "Name": "package_pieces",
+     "FeedName": "PackagePieces",
+     "GlobalIdentifier": "ATT0000004812",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Cantidad de bultos físicos del SKU, no de piezas del producto. Este valor determina las etiquetas logísticas a generar. / Number of physical packages per SKU, not product pieces. This value determines the number of logistics labels required.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Condición del producto",
+     "Name": "condition_type",
+     "FeedName": "ConditionType",
+     "GlobalIdentifier": "ATT00010",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Seleccione la condición del producto. // Select the status of the product.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO00057258",
+        "Name": "Nuevo",
+        "isDefault": "0",
+        "id": "9"
+       },
+       {
+        "GlobalIdentifier": "ATO00057270",
+        "Name": "Open Box",
+        "isDefault": "0",
+        "id": "154448"
+       },
+       {
+        "GlobalIdentifier": "ATO00057271",
+        "Name": "Reacondicionado excelente (A)",
+        "isDefault": "0",
+        "id": "154449"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Nombre producto en chino",
+     "Name": "name_cn",
+     "FeedName": "NameCn",
+     "GlobalIdentifier": "ATT000059",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el nombre del producto en chino, necesario para logística. Campo obligatorio para sellers internacionales, según corresponda. // Enter the product name in Chinese, required for logistics. Mandatory field for international sellers, as applicable.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Nombre producto en inglés",
+     "Name": "name_en",
+     "FeedName": "NameEn",
+     "GlobalIdentifier": "ATT000060",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el nombre del producto en inglés, necesario para logística. Campo obligatorio para sellers internacionales, según corresponda. // Enter the product name in English, required for logistics. Required field for international sellers, as applicable.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Detalle de la condición",
+     "Name": "condition_type_note",
+     "FeedName": "ConditionTypeNote",
+     "GlobalIdentifier": "ATT00011",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa en detalle la condición física del producto. // Enter, in detail, the physical condition of the product.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Condiciones de la garantía",
+     "Name": "product_warranty",
+     "FeedName": "ProductWarranty",
+     "GlobalIdentifier": "ATT00009",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa en detalle el tiempo y las condiciones de la garantía del producto. // Enter, in detail, the time and conditions of the product warranty.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Garantía del proveedor",
+     "Name": "seller_warranty",
+     "FeedName": "SellerWarranty",
+     "GlobalIdentifier": "ATT00008",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Selecciona el tiempo de garantía que ofreces para el producto, recuerda que no puede ser menor al mínimo legal. // Select the warranty period you offer for the product, remember that it cannot be less than the legal minimum.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO00057250",
+        "Name": "3 meses",
+        "isDefault": "0",
+        "id": "1"
+       },
+       {
+        "GlobalIdentifier": "ATO00057251",
+        "Name": "6 meses",
+        "isDefault": "0",
+        "id": "2"
+       },
+       {
+        "GlobalIdentifier": "ATO00057252",
+        "Name": "9 meses",
+        "isDefault": "0",
+        "id": "3"
+       },
+       {
+        "GlobalIdentifier": "ATO00057253",
+        "Name": "1 año",
+        "isDefault": "0",
+        "id": "4"
+       },
+       {
+        "GlobalIdentifier": "ATO00057254",
+        "Name": "15 meses",
+        "isDefault": "0",
+        "id": "5"
+       },
+       {
+        "GlobalIdentifier": "ATO00057255",
+        "Name": "18 meses",
+        "isDefault": "0",
+        "id": "6"
+       },
+       {
+        "GlobalIdentifier": "ATO00057256",
+        "Name": "2 años",
+        "isDefault": "0",
+        "id": "7"
+       },
+       {
+        "GlobalIdentifier": "ATO00057257",
+        "Name": "3 años",
+        "isDefault": "0",
+        "id": "8"
+       },
+       {
+        "GlobalIdentifier": "ATO00057260",
+        "Name": "4 años",
+        "isDefault": "0",
+        "id": "13961"
+       },
+       {
+        "GlobalIdentifier": "ATO00057261",
+        "Name": "5 años",
+        "isDefault": "0",
+        "id": "13962"
+       },
+       {
+        "GlobalIdentifier": "ATO00057262",
+        "Name": "6 años",
+        "isDefault": "0",
+        "id": "13963"
+       },
+       {
+        "GlobalIdentifier": "ATO00057263",
+        "Name": "7 años",
+        "isDefault": "0",
+        "id": "13964"
+       },
+       {
+        "GlobalIdentifier": "ATO00057264",
+        "Name": "8 años",
+        "isDefault": "0",
+        "id": "13965"
+       },
+       {
+        "GlobalIdentifier": "ATO00057265",
+        "Name": "9 años",
+        "isDefault": "0",
+        "id": "13966"
+       },
+       {
+        "GlobalIdentifier": "ATO00057266",
+        "Name": "10 años",
+        "isDefault": "0",
+        "id": "13967"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Contenido del paquete",
+     "Name": "package_content",
+     "FeedName": "PackageContent",
+     "GlobalIdentifier": "ATT00004",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa los elementos incluidos con el producto embalado (producto principal, accesorios, componentes, manuales, etc). // Enter the elements included with the packaged product (main product, accessories, components, manuals, etc).",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Ancho del producto empacado (cm)",
+     "Name": "package_width",
+     "FeedName": "PackageWidth",
+     "GlobalIdentifier": "ATT00039",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el ancho del producto embalado, el número se tomará como centímetros. // Enter the width of the packed product, the number will be taken as centimeters.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "10",
+     "MaxLength": "6",
+     "Options": ""
+    },
+    {
+     "Label": "Largo del producto empacado (cm)",
+     "Name": "package_length",
+     "FeedName": "PackageLength",
+     "GlobalIdentifier": "ATT00038",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el largo del producto embalado, el número se tomará como centímetros. // Enter the length of the packed product, the number will be taken as centimeters.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "10",
+     "MaxLength": "6",
+     "Options": ""
+    },
+    {
+     "Label": "Alto del producto empacado (cm)",
+     "Name": "package_height",
+     "FeedName": "PackageHeight",
+     "GlobalIdentifier": "ATT00037",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el alto del producto embalado, el número se tomará como centímetros. // Enter the length of the packed product, the number will be taken as centimeters.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "10",
+     "MaxLength": "6",
+     "Options": ""
+    },
+    {
+     "Label": "Peso del producto empacado (kg)",
+     "Name": "package_weight",
+     "FeedName": "PackageWeight",
+     "GlobalIdentifier": "ATT00040",
+     "GroupName": "Garantía y Envío",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el peso del producto embalado, el número se tomará como kilos. // Enter the weight of the packed product, the number will be taken as kilos.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "2",
+     "MaxLength": "10",
+     "Options": ""
+    },
+    {
+     "Label": "Nombre",
+     "Name": "name",
+     "FeedName": "Name",
+     "GlobalIdentifier": "ATT00001",
+     "GroupName": "Main",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el nombre real del producto, que debe incluir el nombre, marca, color, edición o modelo y capacidad, etc. // Enter the actual name of the product, which should include the name, brand, color, edition or model and capacity, etc.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Marca",
+     "Name": "brand",
+     "FeedName": "Brand",
+     "GlobalIdentifier": "ATT00002",
+     "GroupName": "Main",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Selecciona la marca. Si no está en la lista, selecciona GENÉRICO y solicita una nueva en este formulario: https://t.ly/26OWv // Select the brand. If it is not in the list, select GENERIC and request a new one in this form: https://t.ly/26OWv",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Modelo",
+     "Name": "model",
+     "FeedName": "Model",
+     "GlobalIdentifier": "ATT00006",
+     "GroupName": "Main",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el modelo del producto. // Enter the product model.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Información del producto",
+     "Name": "description",
+     "FeedName": "Description",
+     "GlobalIdentifier": "ATT00003",
+     "GroupName": "Main",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa la descripción del producto, con información como uso, aplicaciones, funcionalidad, utilidad, contexto de uso, etc. // Enter the product description, with information such as use, applications, functionality, usefulness, context of use, etc.",
+     "ProductType": "config",
+     "InputType": "textarea",
+     "AttributeType": "system",
+     "ExampleValue": "Esto es un párrafo",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "PrimaryCategory",
+     "Name": "primary_category",
+     "FeedName": "PrimaryCategory",
+     "GlobalIdentifier": "",
+     "GroupName": "Main",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Selecciona la categoría en donde estás creando el producto. // Select the category where you are creating the product.",
+     "ProductType": "sellercenter",
+     "InputType": "numberfield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "6",
+     "Options": ""
+    },
+    {
+     "Label": "Hecho en",
+     "Name": "production_country",
+     "FeedName": "ProductionCountry",
+     "GlobalIdentifier": "ATT00007",
+     "GroupName": "Main",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Selecciona el país donde fue construido, elaborado o ensamblado el producto. // Select the country where the product was built, manufactured or assembled.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO00057001",
+        "Name": "Afganistán",
+        "isDefault": "0",
+        "id": "11"
+       },
+       {
+        "GlobalIdentifier": "ATO00057002",
+        "Name": "Albania",
+        "isDefault": "0",
+        "id": "12"
+       },
+       {
+        "GlobalIdentifier": "ATO00057003",
+        "Name": "Alemania",
+        "isDefault": "0",
+        "id": "13"
+       },
+       {
+        "GlobalIdentifier": "ATO00057004",
+        "Name": "Andorra",
+        "isDefault": "0",
+        "id": "14"
+       },
+       {
+        "GlobalIdentifier": "ATO00057005",
+        "Name": "Angola",
+        "isDefault": "0",
+        "id": "15"
+       },
+       {
+        "GlobalIdentifier": "ATO00057006",
+        "Name": "Anguila",
+        "isDefault": "0",
+        "id": "16"
+       },
+       {
+        "GlobalIdentifier": "ATO00057007",
+        "Name": "Antártida",
+        "isDefault": "0",
+        "id": "17"
+       },
+       {
+        "GlobalIdentifier": "ATO00057008",
+        "Name": "Antigua y Barbuda",
+        "isDefault": "0",
+        "id": "18"
+       },
+       {
+        "GlobalIdentifier": "ATO00057009",
+        "Name": "Arabia Saudí",
+        "isDefault": "0",
+        "id": "19"
+       },
+       {
+        "GlobalIdentifier": "ATO00057010",
+        "Name": "Argelia",
+        "isDefault": "0",
+        "id": "20"
+       },
+       {
+        "GlobalIdentifier": "ATO00057011",
+        "Name": "Argentina",
+        "isDefault": "0",
+        "id": "21"
+       },
+       {
+        "GlobalIdentifier": "ATO00057012",
+        "Name": "Armenia",
+        "isDefault": "0",
+        "id": "22"
+       },
+       {
+        "GlobalIdentifier": "ATO00057013",
+        "Name": "Aruba",
+        "isDefault": "0",
+        "id": "23"
+       },
+       {
+        "GlobalIdentifier": "ATO00057014",
+        "Name": "Australia",
+        "isDefault": "0",
+        "id": "24"
+       },
+       {
+        "GlobalIdentifier": "ATO00057015",
+        "Name": "Austria",
+        "isDefault": "0",
+        "id": "25"
+       },
+       {
+        "GlobalIdentifier": "ATO00057016",
+        "Name": "Azerbaiyán",
+        "isDefault": "0",
+        "id": "26"
+       },
+       {
+        "GlobalIdentifier": "ATO00057017",
+        "Name": "Bahamas",
+        "isDefault": "0",
+        "id": "27"
+       },
+       {
+        "GlobalIdentifier": "ATO00057018",
+        "Name": "Bahréin",
+        "isDefault": "0",
+        "id": "28"
+       },
+       {
+        "GlobalIdentifier": "ATO00057019",
+        "Name": "Bangladesh",
+        "isDefault": "0",
+        "id": "29"
+       },
+       {
+        "GlobalIdentifier": "ATO00057020",
+        "Name": "Barbados",
+        "isDefault": "0",
+        "id": "30"
+       },
+       {
+        "GlobalIdentifier": "ATO00057021",
+        "Name": "Bélgica",
+        "isDefault": "0",
+        "id": "31"
+       },
+       {
+        "GlobalIdentifier": "ATO00057022",
+        "Name": "Belice",
+        "isDefault": "0",
+        "id": "32"
+       },
+       {
+        "GlobalIdentifier": "ATO00057023",
+        "Name": "Benín",
+        "isDefault": "0",
+        "id": "33"
+       },
+       {
+        "GlobalIdentifier": "ATO00057024",
+        "Name": "Bermudas",
+        "isDefault": "0",
+        "id": "34"
+       },
+       {
+        "GlobalIdentifier": "ATO00057025",
+        "Name": "Bielorrusia",
+        "isDefault": "0",
+        "id": "35"
+       },
+       {
+        "GlobalIdentifier": "ATO00057026",
+        "Name": "Estado Plurinacional de Bolivia",
+        "isDefault": "0",
+        "id": "36"
+       },
+       {
+        "GlobalIdentifier": "ATO00057027",
+        "Name": "Bonaire, Sint Estatus y Saba",
+        "isDefault": "0",
+        "id": "37"
+       },
+       {
+        "GlobalIdentifier": "ATO00057028",
+        "Name": "Bosnia-Herzegovina",
+        "isDefault": "0",
+        "id": "38"
+       },
+       {
+        "GlobalIdentifier": "ATO00057029",
+        "Name": "Botsuana",
+        "isDefault": "0",
+        "id": "39"
+       },
+       {
+        "GlobalIdentifier": "ATO00057030",
+        "Name": "Brasil",
+        "isDefault": "0",
+        "id": "40"
+       },
+       {
+        "GlobalIdentifier": "ATO00057031",
+        "Name": "Brunéi Darussalam",
+        "isDefault": "0",
+        "id": "41"
+       },
+       {
+        "GlobalIdentifier": "ATO00057032",
+        "Name": "Bulgaria",
+        "isDefault": "0",
+        "id": "42"
+       },
+       {
+        "GlobalIdentifier": "ATO00057033",
+        "Name": "Burkina Faso",
+        "isDefault": "0",
+        "id": "43"
+       },
+       {
+        "GlobalIdentifier": "ATO00057034",
+        "Name": "Burundi",
+        "isDefault": "0",
+        "id": "44"
+       },
+       {
+        "GlobalIdentifier": "ATO00057035",
+        "Name": "Bután",
+        "isDefault": "0",
+        "id": "45"
+       },
+       {
+        "GlobalIdentifier": "ATO00057036",
+        "Name": "Cabo Verde",
+        "isDefault": "0",
+        "id": "46"
+       },
+       {
+        "GlobalIdentifier": "ATO00057037",
+        "Name": "Camboya",
+        "isDefault": "0",
+        "id": "47"
+       },
+       {
+        "GlobalIdentifier": "ATO00057038",
+        "Name": "Camerún",
+        "isDefault": "0",
+        "id": "48"
+       },
+       {
+        "GlobalIdentifier": "ATO00057039",
+        "Name": "Canadá",
+        "isDefault": "0",
+        "id": "49"
+       },
+       {
+        "GlobalIdentifier": "ATO00057040",
+        "Name": "Chad",
+        "isDefault": "0",
+        "id": "50"
+       },
+       {
+        "GlobalIdentifier": "ATO00057041",
+        "Name": "Chile",
+        "isDefault": "0",
+        "id": "51"
+       },
+       {
+        "GlobalIdentifier": "ATO00057042",
+        "Name": "China",
+        "isDefault": "0",
+        "id": "52"
+       },
+       {
+        "GlobalIdentifier": "ATO00057043",
+        "Name": "Chipre",
+        "isDefault": "0",
+        "id": "53"
+       },
+       {
+        "GlobalIdentifier": "ATO00057044",
+        "Name": "Colombia",
+        "isDefault": "0",
+        "id": "54"
+       },
+       {
+        "GlobalIdentifier": "ATO00057045",
+        "Name": "Comoras",
+        "isDefault": "0",
+        "id": "55"
+       },
+       {
+        "GlobalIdentifier": "ATO00057046",
+        "Name": "Congo",
+        "isDefault": "0",
+        "id": "56"
+       },
+       {
+        "GlobalIdentifier": "ATO00057047",
+        "Name": "República Democrática del Congo",
+        "isDefault": "0",
+        "id": "57"
+       },
+       {
+        "GlobalIdentifier": "ATO00057048",
+        "Name": "República de Corea",
+        "isDefault": "0",
+        "id": "58"
+       },
+       {
+        "GlobalIdentifier": "ATO00057049",
+        "Name": "República Popular Democrática de Corea",
+        "isDefault": "0",
+        "id": "59"
+       },
+       {
+        "GlobalIdentifier": "ATO00057050",
+        "Name": "Costa de Marfil",
+        "isDefault": "0",
+        "id": "60"
+       },
+       {
+        "GlobalIdentifier": "ATO00057051",
+        "Name": "Costa Rica",
+        "isDefault": "0",
+        "id": "61"
+       },
+       {
+        "GlobalIdentifier": "ATO00057052",
+        "Name": "Croacia",
+        "isDefault": "0",
+        "id": "62"
+       },
+       {
+        "GlobalIdentifier": "ATO00057053",
+        "Name": "Cuba",
+        "isDefault": "0",
+        "id": "63"
+       },
+       {
+        "GlobalIdentifier": "ATO00057054",
+        "Name": "Curasao",
+        "isDefault": "0",
+        "id": "64"
+       },
+       {
+        "GlobalIdentifier": "ATO00057055",
+        "Name": "Dinamarca",
+        "isDefault": "0",
+        "id": "65"
+       },
+       {
+        "GlobalIdentifier": "ATO00057056",
+        "Name": "Djibouti",
+        "isDefault": "0",
+        "id": "66"
+       },
+       {
+        "GlobalIdentifier": "ATO00057057",
+        "Name": "Dominica",
+        "isDefault": "0",
+        "id": "67"
+       },
+       {
+        "GlobalIdentifier": "ATO00057058",
+        "Name": "Ecuador",
+        "isDefault": "0",
+        "id": "68"
+       },
+       {
+        "GlobalIdentifier": "ATO00057059",
+        "Name": "Egipto",
+        "isDefault": "0",
+        "id": "69"
+       },
+       {
+        "GlobalIdentifier": "ATO00057060",
+        "Name": "El Salvador",
+        "isDefault": "0",
+        "id": "70"
+       },
+       {
+        "GlobalIdentifier": "ATO00057061",
+        "Name": "Emiratos Árabes Unidos",
+        "isDefault": "0",
+        "id": "71"
+       },
+       {
+        "GlobalIdentifier": "ATO00057062",
+        "Name": "Eritrea",
+        "isDefault": "0",
+        "id": "72"
+       },
+       {
+        "GlobalIdentifier": "ATO00057063",
+        "Name": "Eslovaquia",
+        "isDefault": "0",
+        "id": "73"
+       },
+       {
+        "GlobalIdentifier": "ATO00057064",
+        "Name": "Eslovenia",
+        "isDefault": "0",
+        "id": "74"
+       },
+       {
+        "GlobalIdentifier": "ATO00057065",
+        "Name": "España",
+        "isDefault": "0",
+        "id": "75"
+       },
+       {
+        "GlobalIdentifier": "ATO00057066",
+        "Name": "Estados Unidos",
+        "isDefault": "0",
+        "id": "76"
+       },
+       {
+        "GlobalIdentifier": "ATO00057067",
+        "Name": "Estonia",
+        "isDefault": "0",
+        "id": "77"
+       },
+       {
+        "GlobalIdentifier": "ATO00057068",
+        "Name": "Etiopía",
+        "isDefault": "0",
+        "id": "78"
+       },
+       {
+        "GlobalIdentifier": "ATO00057069",
+        "Name": "Federación de Rusia",
+        "isDefault": "0",
+        "id": "79"
+       },
+       {
+        "GlobalIdentifier": "ATO00057070",
+        "Name": "Filipinas",
+        "isDefault": "0",
+        "id": "80"
+       },
+       {
+        "GlobalIdentifier": "ATO00057071",
+        "Name": "Finlandia",
+        "isDefault": "0",
+        "id": "81"
+       },
+       {
+        "GlobalIdentifier": "ATO00057072",
+        "Name": "Fiyi",
+        "isDefault": "0",
+        "id": "82"
+       },
+       {
+        "GlobalIdentifier": "ATO00057073",
+        "Name": "Francia",
+        "isDefault": "0",
+        "id": "83"
+       },
+       {
+        "GlobalIdentifier": "ATO00057074",
+        "Name": "Gabón",
+        "isDefault": "0",
+        "id": "84"
+       },
+       {
+        "GlobalIdentifier": "ATO00057075",
+        "Name": "Gambia",
+        "isDefault": "0",
+        "id": "85"
+       },
+       {
+        "GlobalIdentifier": "ATO00057076",
+        "Name": "Georgia",
+        "isDefault": "0",
+        "id": "86"
+       },
+       {
+        "GlobalIdentifier": "ATO00057077",
+        "Name": "Georgia del Sur y las Islas Sándwich del Sur",
+        "isDefault": "0",
+        "id": "87"
+       },
+       {
+        "GlobalIdentifier": "ATO00057078",
+        "Name": "Ghana",
+        "isDefault": "0",
+        "id": "88"
+       },
+       {
+        "GlobalIdentifier": "ATO00057079",
+        "Name": "Gibraltar",
+        "isDefault": "0",
+        "id": "89"
+       },
+       {
+        "GlobalIdentifier": "ATO00057080",
+        "Name": "Granada",
+        "isDefault": "0",
+        "id": "90"
+       },
+       {
+        "GlobalIdentifier": "ATO00057081",
+        "Name": "Grecia",
+        "isDefault": "0",
+        "id": "91"
+       },
+       {
+        "GlobalIdentifier": "ATO00057082",
+        "Name": "Groenlandia",
+        "isDefault": "0",
+        "id": "92"
+       },
+       {
+        "GlobalIdentifier": "ATO00057083",
+        "Name": "Guadalupe",
+        "isDefault": "0",
+        "id": "93"
+       },
+       {
+        "GlobalIdentifier": "ATO00057084",
+        "Name": "Guam",
+        "isDefault": "0",
+        "id": "94"
+       },
+       {
+        "GlobalIdentifier": "ATO00057085",
+        "Name": "Guatemala",
+        "isDefault": "0",
+        "id": "95"
+       },
+       {
+        "GlobalIdentifier": "ATO00057086",
+        "Name": "Guayana Francesa",
+        "isDefault": "0",
+        "id": "96"
+       },
+       {
+        "GlobalIdentifier": "ATO00057087",
+        "Name": "Guernsey",
+        "isDefault": "0",
+        "id": "97"
+       },
+       {
+        "GlobalIdentifier": "ATO00057088",
+        "Name": "Guinea",
+        "isDefault": "0",
+        "id": "98"
+       },
+       {
+        "GlobalIdentifier": "ATO00057089",
+        "Name": "Guinea Ecuatorial",
+        "isDefault": "0",
+        "id": "99"
+       },
+       {
+        "GlobalIdentifier": "ATO00057090",
+        "Name": "Guinea-Bissau",
+        "isDefault": "0",
+        "id": "100"
+       },
+       {
+        "GlobalIdentifier": "ATO00057091",
+        "Name": "Guyana",
+        "isDefault": "0",
+        "id": "101"
+       },
+       {
+        "GlobalIdentifier": "ATO00057092",
+        "Name": "Haití",
+        "isDefault": "0",
+        "id": "102"
+       },
+       {
+        "GlobalIdentifier": "ATO00057093",
+        "Name": "Honduras",
+        "isDefault": "0",
+        "id": "103"
+       },
+       {
+        "GlobalIdentifier": "ATO00057094",
+        "Name": "Hong Kong",
+        "isDefault": "0",
+        "id": "104"
+       },
+       {
+        "GlobalIdentifier": "ATO00057095",
+        "Name": "Hungría",
+        "isDefault": "0",
+        "id": "105"
+       },
+       {
+        "GlobalIdentifier": "ATO00057096",
+        "Name": "India",
+        "isDefault": "0",
+        "id": "106"
+       },
+       {
+        "GlobalIdentifier": "ATO00057097",
+        "Name": "Indonesia",
+        "isDefault": "0",
+        "id": "107"
+       },
+       {
+        "GlobalIdentifier": "ATO00057098",
+        "Name": "Irak",
+        "isDefault": "0",
+        "id": "108"
+       },
+       {
+        "GlobalIdentifier": "ATO00057099",
+        "Name": "Irán, República Islámica de",
+        "isDefault": "0",
+        "id": "109"
+       },
+       {
+        "GlobalIdentifier": "ATO00057100",
+        "Name": "Irlanda",
+        "isDefault": "0",
+        "id": "110"
+       },
+       {
+        "GlobalIdentifier": "ATO00000016968",
+        "Name": "Irán, República Islámica del",
+        "isDefault": "0",
+        "id": "161355"
+       },
+       {
+        "GlobalIdentifier": "ATO00057101",
+        "Name": "Isla Bouvet",
+        "isDefault": "0",
+        "id": "111"
+       },
+       {
+        "GlobalIdentifier": "ATO00057102",
+        "Name": "Isla de Man",
+        "isDefault": "0",
+        "id": "112"
+       },
+       {
+        "GlobalIdentifier": "ATO00057103",
+        "Name": "Isla de Navidad",
+        "isDefault": "0",
+        "id": "113"
+       },
+       {
+        "GlobalIdentifier": "ATO00057104",
+        "Name": "Isla Heard e Islas McDonald",
+        "isDefault": "0",
+        "id": "114"
+       },
+       {
+        "GlobalIdentifier": "ATO00057105",
+        "Name": "Isla Norfolk",
+        "isDefault": "0",
+        "id": "115"
+       },
+       {
+        "GlobalIdentifier": "ATO00057106",
+        "Name": "Islandia",
+        "isDefault": "0",
+        "id": "116"
+       },
+       {
+        "GlobalIdentifier": "ATO00057107",
+        "Name": "Islas Åland",
+        "isDefault": "0",
+        "id": "117"
+       },
+       {
+        "GlobalIdentifier": "ATO00057108",
+        "Name": "Islas Caimán",
+        "isDefault": "0",
+        "id": "118"
+       },
+       {
+        "GlobalIdentifier": "ATO00057109",
+        "Name": "Islas Cocos (Keeling)",
+        "isDefault": "0",
+        "id": "119"
+       },
+       {
+        "GlobalIdentifier": "ATO00057110",
+        "Name": "Islas Cook",
+        "isDefault": "0",
+        "id": "120"
+       },
+       {
+        "GlobalIdentifier": "ATO00057111",
+        "Name": "Islas Faroe",
+        "isDefault": "0",
+        "id": "121"
+       },
+       {
+        "GlobalIdentifier": "ATO00057112",
+        "Name": "Islas Malvinas",
+        "isDefault": "0",
+        "id": "122"
+       },
+       {
+        "GlobalIdentifier": "ATO00057113",
+        "Name": "Islas Marianas del Norte",
+        "isDefault": "0",
+        "id": "123"
+       },
+       {
+        "GlobalIdentifier": "ATO00057114",
+        "Name": "Islas Marshall",
+        "isDefault": "0",
+        "id": "124"
+       },
+       {
+        "GlobalIdentifier": "ATO00057115",
+        "Name": "Islas Salomón",
+        "isDefault": "0",
+        "id": "125"
+       },
+       {
+        "GlobalIdentifier": "ATO00057116",
+        "Name": "Islas Turcas y Caicos",
+        "isDefault": "0",
+        "id": "126"
+       },
+       {
+        "GlobalIdentifier": "ATO00057117",
+        "Name": "Islas Ultramarinas Menores de los Estados Unidos",
+        "isDefault": "0",
+        "id": "127"
+       },
+       {
+        "GlobalIdentifier": "ATO00057118",
+        "Name": "Islas Vírgenes Británicas",
+        "isDefault": "0",
+        "id": "128"
+       },
+       {
+        "GlobalIdentifier": "ATO00057119",
+        "Name": "Islas Vírgenes de los Estados Unidos",
+        "isDefault": "0",
+        "id": "129"
+       },
+       {
+        "GlobalIdentifier": "ATO00057120",
+        "Name": "Israel",
+        "isDefault": "0",
+        "id": "130"
+       },
+       {
+        "GlobalIdentifier": "ATO00057121",
+        "Name": "Italia",
+        "isDefault": "0",
+        "id": "131"
+       },
+       {
+        "GlobalIdentifier": "ATO00057122",
+        "Name": "Jamahiriya árabe Libia",
+        "isDefault": "0",
+        "id": "132"
+       },
+       {
+        "GlobalIdentifier": "ATO00057123",
+        "Name": "Jamaica",
+        "isDefault": "0",
+        "id": "133"
+       },
+       {
+        "GlobalIdentifier": "ATO00057124",
+        "Name": "Japón",
+        "isDefault": "0",
+        "id": "134"
+       },
+       {
+        "GlobalIdentifier": "ATO00057125",
+        "Name": "Jersey",
+        "isDefault": "0",
+        "id": "135"
+       },
+       {
+        "GlobalIdentifier": "ATO00057126",
+        "Name": "Jordania",
+        "isDefault": "0",
+        "id": "136"
+       },
+       {
+        "GlobalIdentifier": "ATO00057127",
+        "Name": "Kazajstán",
+        "isDefault": "0",
+        "id": "137"
+       },
+       {
+        "GlobalIdentifier": "ATO00057128",
+        "Name": "Kenia",
+        "isDefault": "0",
+        "id": "138"
+       },
+       {
+        "GlobalIdentifier": "ATO00057129",
+        "Name": "Kirguizistán",
+        "isDefault": "0",
+        "id": "139"
+       },
+       {
+        "GlobalIdentifier": "ATO00057130",
+        "Name": "Kiribati",
+        "isDefault": "0",
+        "id": "140"
+       },
+       {
+        "GlobalIdentifier": "ATO00057131",
+        "Name": "Kuwait",
+        "isDefault": "0",
+        "id": "141"
+       },
+       {
+        "GlobalIdentifier": "ATO00057132",
+        "Name": "Lesoto",
+        "isDefault": "0",
+        "id": "142"
+       },
+       {
+        "GlobalIdentifier": "ATO00057133",
+        "Name": "Letonia",
+        "isDefault": "0",
+        "id": "143"
+       },
+       {
+        "GlobalIdentifier": "ATO00057134",
+        "Name": "Líbano",
+        "isDefault": "0",
+        "id": "144"
+       },
+       {
+        "GlobalIdentifier": "ATO00057135",
+        "Name": "Liberia",
+        "isDefault": "0",
+        "id": "145"
+       },
+       {
+        "GlobalIdentifier": "ATO00057136",
+        "Name": "Liechtenstein",
+        "isDefault": "0",
+        "id": "146"
+       },
+       {
+        "GlobalIdentifier": "ATO00057137",
+        "Name": "Lituania",
+        "isDefault": "0",
+        "id": "147"
+       },
+       {
+        "GlobalIdentifier": "ATO00057138",
+        "Name": "Luxemburgo",
+        "isDefault": "0",
+        "id": "148"
+       },
+       {
+        "GlobalIdentifier": "ATO00057139",
+        "Name": "Macao",
+        "isDefault": "0",
+        "id": "149"
+       },
+       {
+        "GlobalIdentifier": "ATO00057140",
+        "Name": "la ex República Yugoslava de Macedonia",
+        "isDefault": "0",
+        "id": "150"
+       },
+       {
+        "GlobalIdentifier": "ATO00057141",
+        "Name": "Madagascar",
+        "isDefault": "0",
+        "id": "151"
+       },
+       {
+        "GlobalIdentifier": "ATO00057142",
+        "Name": "Malasia",
+        "isDefault": "0",
+        "id": "152"
+       },
+       {
+        "GlobalIdentifier": "ATO00057143",
+        "Name": "Malawi",
+        "isDefault": "0",
+        "id": "153"
+       },
+       {
+        "GlobalIdentifier": "ATO00057144",
+        "Name": "Maldivas",
+        "isDefault": "0",
+        "id": "154"
+       },
+       {
+        "GlobalIdentifier": "ATO00057145",
+        "Name": "Malí",
+        "isDefault": "0",
+        "id": "155"
+       },
+       {
+        "GlobalIdentifier": "ATO00057146",
+        "Name": "Malta",
+        "isDefault": "0",
+        "id": "156"
+       },
+       {
+        "GlobalIdentifier": "ATO00057147",
+        "Name": "Marruecos",
+        "isDefault": "0",
+        "id": "157"
+       },
+       {
+        "GlobalIdentifier": "ATO00057148",
+        "Name": "Martinica",
+        "isDefault": "0",
+        "id": "158"
+       },
+       {
+        "GlobalIdentifier": "ATO00057149",
+        "Name": "Mauricio",
+        "isDefault": "0",
+        "id": "159"
+       },
+       {
+        "GlobalIdentifier": "ATO00057150",
+        "Name": "Mauritania",
+        "isDefault": "0",
+        "id": "160"
+       },
+       {
+        "GlobalIdentifier": "ATO00057151",
+        "Name": "Mayotte",
+        "isDefault": "0",
+        "id": "161"
+       },
+       {
+        "GlobalIdentifier": "ATO00057152",
+        "Name": "México",
+        "isDefault": "0",
+        "id": "162"
+       },
+       {
+        "GlobalIdentifier": "ATO00057153",
+        "Name": "Estados Federados de Micronesia",
+        "isDefault": "0",
+        "id": "163"
+       },
+       {
+        "GlobalIdentifier": "ATO00057154",
+        "Name": "República de Moldavia",
+        "isDefault": "0",
+        "id": "164"
+       },
+       {
+        "GlobalIdentifier": "ATO00057155",
+        "Name": "Mónaco",
+        "isDefault": "0",
+        "id": "165"
+       },
+       {
+        "GlobalIdentifier": "ATO00057156",
+        "Name": "Mongolia",
+        "isDefault": "0",
+        "id": "166"
+       },
+       {
+        "GlobalIdentifier": "ATO00057157",
+        "Name": "Montenegro",
+        "isDefault": "0",
+        "id": "167"
+       },
+       {
+        "GlobalIdentifier": "ATO00057158",
+        "Name": "Montserrat",
+        "isDefault": "0",
+        "id": "168"
+       },
+       {
+        "GlobalIdentifier": "ATO00057159",
+        "Name": "Mozambique",
+        "isDefault": "0",
+        "id": "169"
+       },
+       {
+        "GlobalIdentifier": "ATO00057160",
+        "Name": "Myanmar",
+        "isDefault": "0",
+        "id": "170"
+       },
+       {
+        "GlobalIdentifier": "ATO00057161",
+        "Name": "Namibia",
+        "isDefault": "0",
+        "id": "171"
+       },
+       {
+        "GlobalIdentifier": "ATO00057162",
+        "Name": "Nauru",
+        "isDefault": "0",
+        "id": "172"
+       },
+       {
+        "GlobalIdentifier": "ATO00057163",
+        "Name": "Nepal",
+        "isDefault": "0",
+        "id": "173"
+       },
+       {
+        "GlobalIdentifier": "ATO00057164",
+        "Name": "Nicaragua",
+        "isDefault": "0",
+        "id": "174"
+       },
+       {
+        "GlobalIdentifier": "ATO00057165",
+        "Name": "Níger",
+        "isDefault": "0",
+        "id": "175"
+       },
+       {
+        "GlobalIdentifier": "ATO00057166",
+        "Name": "Nigeria",
+        "isDefault": "0",
+        "id": "176"
+       },
+       {
+        "GlobalIdentifier": "ATO00057167",
+        "Name": "Niue",
+        "isDefault": "0",
+        "id": "177"
+       },
+       {
+        "GlobalIdentifier": "ATO00057168",
+        "Name": "Noruega",
+        "isDefault": "0",
+        "id": "178"
+       },
+       {
+        "GlobalIdentifier": "ATO00057169",
+        "Name": "Nueva Caledonia",
+        "isDefault": "0",
+        "id": "179"
+       },
+       {
+        "GlobalIdentifier": "ATO00057170",
+        "Name": "Nueva Zelanda",
+        "isDefault": "0",
+        "id": "180"
+       },
+       {
+        "GlobalIdentifier": "ATO00057171",
+        "Name": "Omán",
+        "isDefault": "0",
+        "id": "181"
+       },
+       {
+        "GlobalIdentifier": "ATO00057172",
+        "Name": "Países Bajos",
+        "isDefault": "0",
+        "id": "182"
+       },
+       {
+        "GlobalIdentifier": "ATO00057173",
+        "Name": "Pakistán",
+        "isDefault": "0",
+        "id": "183"
+       },
+       {
+        "GlobalIdentifier": "ATO00057174",
+        "Name": "Palau",
+        "isDefault": "0",
+        "id": "184"
+       },
+       {
+        "GlobalIdentifier": "ATO00057175",
+        "Name": "Panamá",
+        "isDefault": "0",
+        "id": "185"
+       },
+       {
+        "GlobalIdentifier": "ATO00057176",
+        "Name": "Papúa Nueva Guinea",
+        "isDefault": "0",
+        "id": "186"
+       },
+       {
+        "GlobalIdentifier": "ATO00057177",
+        "Name": "Paraguay",
+        "isDefault": "0",
+        "id": "187"
+       },
+       {
+        "GlobalIdentifier": "ATO00057178",
+        "Name": "Perú",
+        "isDefault": "0",
+        "id": "188"
+       },
+       {
+        "GlobalIdentifier": "ATO00057179",
+        "Name": "Pitcairn",
+        "isDefault": "0",
+        "id": "189"
+       },
+       {
+        "GlobalIdentifier": "ATO00057180",
+        "Name": "Polinesia Francesa",
+        "isDefault": "0",
+        "id": "190"
+       },
+       {
+        "GlobalIdentifier": "ATO00057181",
+        "Name": "Polonia",
+        "isDefault": "0",
+        "id": "191"
+       },
+       {
+        "GlobalIdentifier": "ATO00057182",
+        "Name": "Portugal",
+        "isDefault": "0",
+        "id": "192"
+       },
+       {
+        "GlobalIdentifier": "ATO00057183",
+        "Name": "Puerto Rico",
+        "isDefault": "0",
+        "id": "193"
+       },
+       {
+        "GlobalIdentifier": "ATO00057184",
+        "Name": "Qatar",
+        "isDefault": "0",
+        "id": "194"
+       },
+       {
+        "GlobalIdentifier": "ATO00057185",
+        "Name": "Reino Unido",
+        "isDefault": "0",
+        "id": "195"
+       },
+       {
+        "GlobalIdentifier": "ATO00057186",
+        "Name": "República árabe de Siria",
+        "isDefault": "0",
+        "id": "196"
+       },
+       {
+        "GlobalIdentifier": "ATO00057187",
+        "Name": "República Centroafricana",
+        "isDefault": "0",
+        "id": "197"
+       },
+       {
+        "GlobalIdentifier": "ATO00057188",
+        "Name": "República Checa",
+        "isDefault": "0",
+        "id": "198"
+       },
+       {
+        "GlobalIdentifier": "ATO00057189",
+        "Name": "República Democrática Popular Lao",
+        "isDefault": "0",
+        "id": "199"
+       },
+       {
+        "GlobalIdentifier": "ATO00057190",
+        "Name": "República Dominicana",
+        "isDefault": "0",
+        "id": "200"
+       },
+       {
+        "GlobalIdentifier": "ATO00057191",
+        "Name": "Reunión",
+        "isDefault": "0",
+        "id": "201"
+       },
+       {
+        "GlobalIdentifier": "ATO00057192",
+        "Name": "Ruanda",
+        "isDefault": "0",
+        "id": "202"
+       },
+       {
+        "GlobalIdentifier": "ATO00057193",
+        "Name": "Rumania",
+        "isDefault": "0",
+        "id": "203"
+       },
+       {
+        "GlobalIdentifier": "ATO00057194",
+        "Name": "Sahara Occidental",
+        "isDefault": "0",
+        "id": "204"
+       },
+       {
+        "GlobalIdentifier": "ATO00057195",
+        "Name": "Samoa",
+        "isDefault": "0",
+        "id": "205"
+       },
+       {
+        "GlobalIdentifier": "ATO00057196",
+        "Name": "Samoa Americana",
+        "isDefault": "0",
+        "id": "206"
+       },
+       {
+        "GlobalIdentifier": "ATO00057197",
+        "Name": "San Bartolomé",
+        "isDefault": "0",
+        "id": "207"
+       },
+       {
+        "GlobalIdentifier": "ATO00057198",
+        "Name": "San Cristóbal y Nieves",
+        "isDefault": "0",
+        "id": "208"
+       },
+       {
+        "GlobalIdentifier": "ATO00057199",
+        "Name": "San Marino",
+        "isDefault": "0",
+        "id": "209"
+       },
+       {
+        "GlobalIdentifier": "ATO00057200",
+        "Name": "San Martín (parte francesa)",
+        "isDefault": "0",
+        "id": "210"
+       },
+       {
+        "GlobalIdentifier": "ATO00057201",
+        "Name": "San Martín (parte holandesa)",
+        "isDefault": "0",
+        "id": "211"
+       },
+       {
+        "GlobalIdentifier": "ATO00057202",
+        "Name": "San Pedro y Miquelón",
+        "isDefault": "0",
+        "id": "212"
+       },
+       {
+        "GlobalIdentifier": "ATO00057203",
+        "Name": "San Vicente y las Granadinas",
+        "isDefault": "0",
+        "id": "213"
+       },
+       {
+        "GlobalIdentifier": "ATO00057204",
+        "Name": "Santa Elena, Ascensión y Tristán da Cunha",
+        "isDefault": "0",
+        "id": "214"
+       },
+       {
+        "GlobalIdentifier": "ATO00057205",
+        "Name": "Santa Lucía",
+        "isDefault": "0",
+        "id": "215"
+       },
+       {
+        "GlobalIdentifier": "ATO00057206",
+        "Name": "Santa Sede (Estado de la Ciudad del Vaticano)",
+        "isDefault": "0",
+        "id": "216"
+       },
+       {
+        "GlobalIdentifier": "ATO00057207",
+        "Name": "Santo Tomé y Príncipe",
+        "isDefault": "0",
+        "id": "217"
+       },
+       {
+        "GlobalIdentifier": "ATO00057208",
+        "Name": "Senegal",
+        "isDefault": "0",
+        "id": "159791"
+       },
+       {
+        "GlobalIdentifier": "ATO00057209",
+        "Name": "Serbia",
+        "isDefault": "0",
+        "id": "219"
+       },
+       {
+        "GlobalIdentifier": "ATO00057210",
+        "Name": "Seychelles",
+        "isDefault": "0",
+        "id": "220"
+       },
+       {
+        "GlobalIdentifier": "ATO00057211",
+        "Name": "Sierra Leona",
+        "isDefault": "0",
+        "id": "221"
+       },
+       {
+        "GlobalIdentifier": "ATO00057212",
+        "Name": "Singapur",
+        "isDefault": "0",
+        "id": "222"
+       },
+       {
+        "GlobalIdentifier": "ATO00057213",
+        "Name": "Somalia",
+        "isDefault": "0",
+        "id": "223"
+       },
+       {
+        "GlobalIdentifier": "ATO00057214",
+        "Name": "Sri Lanka",
+        "isDefault": "0",
+        "id": "224"
+       },
+       {
+        "GlobalIdentifier": "ATO00057215",
+        "Name": "Suazilandia",
+        "isDefault": "0",
+        "id": "225"
+       },
+       {
+        "GlobalIdentifier": "ATO00057216",
+        "Name": "Sudáfrica",
+        "isDefault": "0",
+        "id": "226"
+       },
+       {
+        "GlobalIdentifier": "ATO00057217",
+        "Name": "Sudán",
+        "isDefault": "0",
+        "id": "227"
+       },
+       {
+        "GlobalIdentifier": "ATO00057218",
+        "Name": "Sudán del Sur",
+        "isDefault": "0",
+        "id": "228"
+       },
+       {
+        "GlobalIdentifier": "ATO00057219",
+        "Name": "Suecia",
+        "isDefault": "0",
+        "id": "229"
+       },
+       {
+        "GlobalIdentifier": "ATO00057220",
+        "Name": "Suiza",
+        "isDefault": "0",
+        "id": "230"
+       },
+       {
+        "GlobalIdentifier": "ATO00057221",
+        "Name": "Surinam",
+        "isDefault": "0",
+        "id": "231"
+       },
+       {
+        "GlobalIdentifier": "ATO00057222",
+        "Name": "Svalbard y Jan Mayen",
+        "isDefault": "0",
+        "id": "232"
+       },
+       {
+        "GlobalIdentifier": "ATO00057223",
+        "Name": "Tailandia",
+        "isDefault": "0",
+        "id": "233"
+       },
+       {
+        "GlobalIdentifier": "ATO00057224",
+        "Name": "Taiwán, Provincia de China",
+        "isDefault": "0",
+        "id": "234"
+       },
+       {
+        "GlobalIdentifier": "ATO00057225",
+        "Name": "República Unida de Tanzania",
+        "isDefault": "0",
+        "id": "235"
+       },
+       {
+        "GlobalIdentifier": "ATO00057226",
+        "Name": "Tayikistán",
+        "isDefault": "0",
+        "id": "236"
+       },
+       {
+        "GlobalIdentifier": "ATO00057227",
+        "Name": "Territorio Británico del Océano Indico",
+        "isDefault": "0",
+        "id": "237"
+       },
+       {
+        "GlobalIdentifier": "ATO00057228",
+        "Name": "Territorio Palestino Ocupado",
+        "isDefault": "0",
+        "id": "238"
+       },
+       {
+        "GlobalIdentifier": "ATO00057229",
+        "Name": "Territorios del Sur de Francia",
+        "isDefault": "0",
+        "id": "239"
+       },
+       {
+        "GlobalIdentifier": "ATO00057230",
+        "Name": "Timor-Leste",
+        "isDefault": "0",
+        "id": "240"
+       },
+       {
+        "GlobalIdentifier": "ATO00057231",
+        "Name": "Togo",
+        "isDefault": "0",
+        "id": "241"
+       },
+       {
+        "GlobalIdentifier": "ATO00057232",
+        "Name": "Tokelau",
+        "isDefault": "0",
+        "id": "242"
+       },
+       {
+        "GlobalIdentifier": "ATO00057233",
+        "Name": "Tonga",
+        "isDefault": "0",
+        "id": "243"
+       },
+       {
+        "GlobalIdentifier": "ATO00057234",
+        "Name": "Trinidad y Tobago",
+        "isDefault": "0",
+        "id": "244"
+       },
+       {
+        "GlobalIdentifier": "ATO00057235",
+        "Name": "Túnez",
+        "isDefault": "0",
+        "id": "245"
+       },
+       {
+        "GlobalIdentifier": "ATO00057236",
+        "Name": "Turkmenistán",
+        "isDefault": "0",
+        "id": "246"
+       },
+       {
+        "GlobalIdentifier": "ATO00057237",
+        "Name": "Turquía",
+        "isDefault": "0",
+        "id": "247"
+       },
+       {
+        "GlobalIdentifier": "ATO00057238",
+        "Name": "Tuvalu",
+        "isDefault": "0",
+        "id": "248"
+       },
+       {
+        "GlobalIdentifier": "ATO00057239",
+        "Name": "Ucrania",
+        "isDefault": "0",
+        "id": "249"
+       },
+       {
+        "GlobalIdentifier": "ATO00057240",
+        "Name": "Uganda",
+        "isDefault": "0",
+        "id": "250"
+       },
+       {
+        "GlobalIdentifier": "ATO00057241",
+        "Name": "Uruguay",
+        "isDefault": "0",
+        "id": "251"
+       },
+       {
+        "GlobalIdentifier": "ATO00057242",
+        "Name": "Uzbekistán",
+        "isDefault": "0",
+        "id": "252"
+       },
+       {
+        "GlobalIdentifier": "ATO00057243",
+        "Name": "Vanuatu",
+        "isDefault": "0",
+        "id": "253"
+       },
+       {
+        "GlobalIdentifier": "ATO00057244",
+        "Name": "Venezuela",
+        "isDefault": "0",
+        "id": "254"
+       },
+       {
+        "GlobalIdentifier": "ATO00057245",
+        "Name": "Vietnam",
+        "isDefault": "0",
+        "id": "255"
+       },
+       {
+        "GlobalIdentifier": "ATO00057246",
+        "Name": "Wallis y Futuna",
+        "isDefault": "0",
+        "id": "256"
+       },
+       {
+        "GlobalIdentifier": "ATO00057247",
+        "Name": "Yemen",
+        "isDefault": "0",
+        "id": "257"
+       },
+       {
+        "GlobalIdentifier": "ATO00057248",
+        "Name": "Zambia",
+        "isDefault": "0",
+        "id": "258"
+       },
+       {
+        "GlobalIdentifier": "ATO00057249",
+        "Name": "Zimbabue",
+        "isDefault": "0",
+        "id": "259"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Stock (Falabella)",
+     "Name": "quantity_falabella",
+     "FeedName": "QuantityFalabella",
+     "GlobalIdentifier": "ATT00018",
+     "GroupName": "Price & Tax",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa la cantidad de productos disponible para la venta en falabella.com. // Enter the quantity of products available for sale at falabella.com.",
+     "ProductType": "simple",
+     "InputType": "numberfield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "10",
+     "Options": ""
+    },
+    {
+     "Label": "Precio (Falabella)",
+     "Name": "price_falabella",
+     "FeedName": "PriceFalabella",
+     "GlobalIdentifier": "ATT00019",
+     "GroupName": "Price & Tax",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el precio del producto, con impuestos. Importante: el punto separa miles y millones, y la coma los decimales. // Enter the price of the product, with taxes. Important: the dot separates thousands and millions, and the comma separates decimals.",
+     "ProductType": "simple",
+     "InputType": "numberfield",
+     "AttributeType": "system",
+     "ExampleValue": "9999.93",
+     "MaxLength": "10",
+     "Options": ""
+    },
+    {
+     "Label": "Precio de oferta (Falabella)",
+     "Name": "sale_price_falabella",
+     "FeedName": "SalePriceFalabella",
+     "GlobalIdentifier": "ATT00020",
+     "GroupName": "Price & Tax",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa precio de oferta de los productos, con impuestos. Imp.: el punto separa miles y millones, y la coma los decimales. // Enter the sale price of the products, including taxes. Imp.: dots separate thousands and millions, and commas separate decimals.",
+     "ProductType": "simple",
+     "InputType": "numberfield",
+     "AttributeType": "system",
+     "ExampleValue": "999.999,99",
+     "MaxLength": "10",
+     "Options": ""
+    },
+    {
+     "Label": "Fecha de inicio precio de oferta (Falabella)",
+     "Name": "sale_start_date_falabella",
+     "FeedName": "SaleStartDateFalabella",
+     "GlobalIdentifier": "ATT00021",
+     "GroupName": "Price & Tax",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa la fecha en la que inicia el precio de oferta para los productos en falabella.com. Formato: fecha, aaaa-mm-dd (año-mes-día). // Enter the date on which the sale price starts for products on falabella.com. Format: date, yyyy-mm-dd (year-month-day).",
+     "ProductType": "simple",
+     "InputType": "datefield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Fecha de fin precio de oferta (Falabella)",
+     "Name": "sale_end_date_falabella",
+     "FeedName": "SaleEndDateFalabella",
+     "GlobalIdentifier": "ATT00022",
+     "GroupName": "Price & Tax",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa la fecha en la que termina el precio de oferta para los productos en falabella.com. Formato: fecha, aaaa-mm-dd (año-mes-día). // Enter the date on which the sale price ends for products on falabella.com. Format: date, yyyy-mm-dd (year-month-day).",
+     "ProductType": "simple",
+     "InputType": "datefield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Garantía del proveedor en meses",
+     "Name": "seller_warranty_in_months",
+     "FeedName": "SellerWarrantyInMonths",
+     "GlobalIdentifier": "ATT0000005281",
+     "GroupName": "Product Specifications",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Indica el período de cobertura de la garantía ofrecida por el fabricante o vendedor, expresado en cantidad de meses. // Specifies the coverage period of the warranty offered by the manufacturer or seller, expressed in number of months.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "0",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO0000066169",
+        "Name": "1",
+        "isDefault": "0",
+        "id": "7445906"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066170",
+        "Name": "2",
+        "isDefault": "0",
+        "id": "7445907"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066171",
+        "Name": "3",
+        "isDefault": "0",
+        "id": "7445908"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066172",
+        "Name": "6",
+        "isDefault": "0",
+        "id": "7445909"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066173",
+        "Name": "9",
+        "isDefault": "0",
+        "id": "7445910"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066174",
+        "Name": "12",
+        "isDefault": "0",
+        "id": "7445911"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066175",
+        "Name": "15",
+        "isDefault": "0",
+        "id": "7445912"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066176",
+        "Name": "18",
+        "isDefault": "0",
+        "id": "7445913"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066177",
+        "Name": "24",
+        "isDefault": "0",
+        "id": "7445914"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066178",
+        "Name": "34",
+        "isDefault": "0",
+        "id": "7445915"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066179",
+        "Name": "48",
+        "isDefault": "0",
+        "id": "7445916"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066180",
+        "Name": "60",
+        "isDefault": "0",
+        "id": "7445917"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066181",
+        "Name": "72",
+        "isDefault": "0",
+        "id": "7445918"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066182",
+        "Name": "84",
+        "isDefault": "0",
+        "id": "7445919"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066183",
+        "Name": "96",
+        "isDefault": "0",
+        "id": "7445920"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066184",
+        "Name": "108",
+        "isDefault": "0",
+        "id": "7445921"
+       },
+       {
+        "GlobalIdentifier": "ATO0000066185",
+        "Name": "120",
+        "isDefault": "0",
+        "id": "7445922"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Atributo dietario",
+     "Name": "atributo_dietario",
+     "FeedName": "AtributoDietario",
+     "GlobalIdentifier": "ATT0000001563",
+     "GroupName": "Product Specifications",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Selecciona la/las características dietarias que tiene el producto. // Select the dietary characteristic(s) of the product.",
+     "ProductType": "config",
+     "InputType": "multiselect",
+     "AttributeType": "multi_option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO0000003716",
+        "Name": "Alto en fibra",
+        "isDefault": "0",
+        "id": "13952"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003717",
+        "Name": "Bajo en grasa",
+        "isDefault": "0",
+        "id": "13953"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003718",
+        "Name": "Bajo en sodio",
+        "isDefault": "0",
+        "id": "13954"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003719",
+        "Name": "Deslactosado",
+        "isDefault": "0",
+        "id": "13955"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003721",
+        "Name": "Libre de gluten",
+        "isDefault": "0",
+        "id": "13957"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003722",
+        "Name": "Light/sin azúcar",
+        "isDefault": "0",
+        "id": "13958"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003723",
+        "Name": "Orgánico",
+        "isDefault": "0",
+        "id": "13959"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003724",
+        "Name": "Vegano",
+        "isDefault": "0",
+        "id": "13960"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Cantidad contenida en el empaque",
+     "Name": "cantidad_contenida_en_el_empaque",
+     "FeedName": "CantidadContenidaEnElEmpaque",
+     "GlobalIdentifier": "ATT0000001564",
+     "GroupName": "Product Specifications",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Ingresa el número de unidades, si no se mide por unidades, indica el peso neto contenido en el empaque. Agrega unidad de medida. // Enter the number of units, if not measured by units, indicate the net weight contained in the package. Add unit of measure.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "100 ml",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Medida/volumen",
+     "Name": "medida_volumen",
+     "FeedName": "MedidaVolumen",
+     "GlobalIdentifier": "ATT0000001567",
+     "GroupName": "Product Specifications",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "0",
+     "Description": "Ingresa la capacidad contenida, acompañada de la medida o volumen del contenido del producto. // Enter the contained capacity, along with the measurement or volume of the product content.",
+     "ProductType": "config",
+     "InputType": "numberfield",
+     "AttributeType": "value",
+     "ExampleValue": "5",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Registro sanitario",
+     "Name": "registro_sanitario",
+     "FeedName": "RegistroSanitario",
+     "GlobalIdentifier": "ATT0000002700",
+     "GroupName": "Product Specifications",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "0",
+     "Description": "Ingresa n° registro y control del min. de Salud sobre prod. fabricados, importados, envasados o comercializados en el país. // Enter the registration and control n° of the Min. of Health for prod. made, imported, packaged or marketed in the country.",
+     "ProductType": "config",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Sellos de advertencia",
+     "Name": "sellos_advertencia",
+     "FeedName": "SellosAdvertencia",
+     "GlobalIdentifier": "ATT0000002740",
+     "GroupName": "Product Specifications",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Selecciona los sellos que tiene el alimento. // Select the seals that the food has.",
+     "ProductType": "config",
+     "InputType": "multiselect",
+     "AttributeType": "multi_option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO0000014202",
+        "Name": "Alto en azucar",
+        "isDefault": "0",
+        "id": "14340"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014203",
+        "Name": "Alto en calorias",
+        "isDefault": "0",
+        "id": "14341"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014205",
+        "Name": "Alto en grasas",
+        "isDefault": "0",
+        "id": "14343"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014204",
+        "Name": "Alto en sodio",
+        "isDefault": "0",
+        "id": "14342"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014206",
+        "Name": "No aplica",
+        "isDefault": "0",
+        "id": "14344"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Tipo de leche",
+     "Name": "tipo_leche",
+     "FeedName": "TipoLeche",
+     "GlobalIdentifier": "ATT0000002782",
+     "GroupName": "Product Specifications",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "0",
+     "Description": "Selecciona el tipo de leche. // Select the type of milk.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO0000014590",
+        "Name": "Leche Descremada",
+        "isDefault": "0",
+        "id": "14741"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014591",
+        "Name": "Leche Entera",
+        "isDefault": "0",
+        "id": "14742"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014592",
+        "Name": "Leche Semidescremada",
+        "isDefault": "0",
+        "id": "14743"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014593",
+        "Name": "Leches Cultivadas",
+        "isDefault": "0",
+        "id": "14744"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014594",
+        "Name": "Leches Individuales",
+        "isDefault": "0",
+        "id": "14745"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014595",
+        "Name": "Leches Sin Lactosa",
+        "isDefault": "0",
+        "id": "14746"
+       },
+       {
+        "GlobalIdentifier": "ATO0000014596",
+        "Name": "Saborizadas Familiares",
+        "isDefault": "0",
+        "id": "14747"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Unidad de medida",
+     "Name": "unidad_de_medida",
+     "FeedName": "UnidadDeMedida",
+     "GlobalIdentifier": "ATT0000001569",
+     "GroupName": "Product Specifications",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "0",
+     "Description": "Selecciona la unidad de medida en que está expresado el atributo medida/volumen. // Select the unit of measure in which the measure/volume attribute is expressed.",
+     "ProductType": "config",
+     "InputType": "dropdown",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "ATO0000003737",
+        "Name": "gr",
+        "isDefault": "0",
+        "id": "13948"
+       },
+       {
+        "GlobalIdentifier": "ATO00000021573",
+        "Name": "kg",
+        "isDefault": "0",
+        "id": "389643"
+       },
+       {
+        "GlobalIdentifier": "ATO00000030813",
+        "Name": "lt",
+        "isDefault": "0",
+        "id": "712640"
+       },
+       {
+        "GlobalIdentifier": "ATO00000021574",
+        "Name": "m",
+        "isDefault": "0",
+        "id": "389644"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003738",
+        "Name": "ml",
+        "isDefault": "0",
+        "id": "13949"
+       },
+       {
+        "GlobalIdentifier": "ATO00000030814",
+        "Name": "10 gr",
+        "isDefault": "0",
+        "id": "712641"
+       },
+       {
+        "GlobalIdentifier": "ATO00000030815",
+        "Name": "10 ml",
+        "isDefault": "0",
+        "id": "712642"
+       },
+       {
+        "GlobalIdentifier": "ATO0000003740",
+        "Name": "unidad",
+        "isDefault": "0",
+        "id": "13951"
+       }
+      ]
+     }
+    },
+    {
+     "Label": "Seller SKU",
+     "Name": "seller_sku",
+     "FeedName": "SellerSku",
+     "GlobalIdentifier": "ATT00014",
+     "GroupName": "Variation",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el SKU, un código alfanumérico, alfabético o numérico, sin carácter especial ni espacios, designado por ti. // Enter the SKU, an alphanumeric, alphabetic or numeric code, without special character or spaces, designated by you.",
+     "ProductType": "source",
+     "InputType": "textfield",
+     "AttributeType": "system",
+     "ExampleValue": "",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "Código de barras",
+     "Name": "product_id",
+     "FeedName": "ProductId",
+     "GlobalIdentifier": "ATT00015",
+     "GroupName": "Variation",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "Ingresa el código universal, de entre 1 y 18 dígitos. Está junto al código de barras y es único por producto y/o variante. // Enter the universal code, between 1 and 18 digits. It is next to the barcode and is unique per product and/or variant.",
+     "ProductType": "source",
+     "InputType": "numberfield",
+     "AttributeType": "system",
+     "ExampleValue": "1234567890",
+     "MaxLength": "255",
+     "Options": ""
+    },
+    {
+     "Label": "SKU of the parent Product",
+     "Name": "parent_sku",
+     "FeedName": "ParentSku",
+     "GlobalIdentifier": "",
+     "GroupName": "Variation",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "SKU of the parent Product",
+     "ProductType": "sellercenter",
+     "InputType": "textfield",
+     "AttributeType": "system",
+     "ExampleValue": "ABC-1000-202",
+     "MaxLength": "",
+     "Options": ""
+    },
+    {
+     "Label": "Variante",
+     "Name": "variation",
+     "FeedName": "Variation",
+     "GlobalIdentifier": "ATT0000001570",
+     "GroupName": "Variation",
+     "isMandatory": "1",
+     "IsGlobalAttribute": "0",
+     "Description": "Ingresa características que varíen en el producto, como color, sabor u otro, para diferenciarlo de otros de igual modelo. // Enter characteristics that vary in the product, such as color, flavor or other, to differentiate it from others of the same model.",
+     "ProductType": "simple",
+     "InputType": "textfield",
+     "AttributeType": "value",
+     "ExampleValue": "...",
+     "MaxLength": "172",
+     "Options": ""
+    },
+    {
+     "Label": "TaxClass",
+     "Name": "TaxClass",
+     "FeedName": "TaxClass",
+     "GlobalIdentifier": "",
+     "GroupName": "",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "",
+     "ProductType": "",
+     "InputType": "",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "",
+        "Name": "0%",
+        "isDefault": "0",
+        "id": ""
+       },
+       {
+        "GlobalIdentifier": "",
+        "Name": "IVA 19%",
+        "isDefault": "1",
+        "id": ""
+       }
+      ]
+     }
+    },
+    {
+     "Label": "ShipmentType",
+     "Name": "ShipmentType",
+     "FeedName": "ShipmentType",
+     "GlobalIdentifier": "",
+     "GroupName": "",
+     "isMandatory": "0",
+     "IsGlobalAttribute": "1",
+     "Description": "",
+     "ProductType": "",
+     "InputType": "",
+     "AttributeType": "option",
+     "ExampleValue": "",
+     "MaxLength": "",
+     "Options": {
+      "Option": [
+       {
+        "GlobalIdentifier": "",
+        "Name": "Dropshipping",
+        "isDefault": "0",
+        "id": ""
+       },
+       {
+        "GlobalIdentifier": "",
+        "Name": "Cross docking",
+        "isDefault": "0",
+        "id": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

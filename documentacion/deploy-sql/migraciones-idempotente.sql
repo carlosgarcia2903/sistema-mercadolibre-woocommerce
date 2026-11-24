@@ -762,6 +762,40 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_26_120000_add_publish_state_to_listing_drafts_table' AS migration, 13 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-27: feeds de Falabella y libro de llamadas (límite de la API) — fase 7
+CREATE TABLE IF NOT EXISTS `channel_feeds` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `platform` VARCHAR(20) NOT NULL,
+  `feed_id` VARCHAR(255) NOT NULL,
+  `action` VARCHAR(30) NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'Queued',
+  `total_records` INT UNSIGNED NOT NULL DEFAULT 0,
+  `processed_records` INT UNSIGNED NOT NULL DEFAULT 0,
+  `failed_records` INT UNSIGNED NOT NULL DEFAULT 0,
+  `errors` JSON NULL,
+  `listing_ids` JSON NULL,
+  `next` JSON NULL,
+  `checked_at` TIMESTAMP NULL,
+  `finished_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `channel_feeds_feed_id_unique` (`feed_id`),
+  KEY `channel_feeds_platform_status_index` (`platform`,`status`)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `falabella_api_calls` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `action` VARCHAR(30) NOT NULL,
+  `called_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  KEY `falabella_api_calls_called_at_index` (`called_at`)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_27_120000_create_falabella_feed_tables' AS migration, 14 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

@@ -1,0 +1,60 @@
+{
+ "SuccessResponse": {
+  "Head": {
+   "RequestAction": "GetBrands"
+  },
+  "Body": {
+   "Brands": [
+    {
+     "Brand": {
+      "BrandId": "11011",
+      "Name": "GENERICO",
+      "GlobalIdentifier": "BR0009586"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "15305",
+      "Name": "GALENA",
+      "GlobalIdentifier": "BR0009389"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "28172",
+      "Name": "Pepa Pig",
+      "GlobalIdentifier": "BR0032455"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "46846",
+      "Name": "AFRIKA&CO",
+      "GlobalIdentifier": "BR0037466"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "12028",
+      "Name": "KISS",
+      "GlobalIdentifier": "BR0013042"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "15013",
+      "Name": "INI KAMOSE",
+      "GlobalIdentifier": "BR0011633"
+     }
+    },
+    {
+     "Brand": {
+      "BrandId": "29624",
+      "Name": "Piazza",
+      "GlobalIdentifier": "BR0030937"
+     }
+    }
+   ]
+  }
+ }
+}
