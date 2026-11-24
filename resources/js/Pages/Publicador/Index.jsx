@@ -19,6 +19,7 @@ export default function Index({ conversations, activeId: initialActive, options 
     const [sending, setSending] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [mobileTab, setMobileTab] = useState('chat');
+    const [freshKey, setFreshKey] = useState(0);
 
     const dataRef = useRef(data);
     dataRef.current = data;
@@ -44,7 +45,10 @@ export default function Index({ conversations, activeId: initialActive, options 
     }, []);
 
     function select(id) {
-        if (id === activeId) return;
+        // Abrir la conversación que ya está abierta no hace nada; «Producto nuevo» siempre empieza de cero
+        // (aunque ya se esté en la pantalla vacía, para limpiar lo escrito y las fotos adjuntas).
+        if (id !== null && id === activeId) return;
+        if (dirty && !confirm('Tienes cambios sin guardar en el borrador. ¿Descartarlos?')) return;
         setActiveId(id);
         setDraft(null);
         setDirty(false);
@@ -55,6 +59,8 @@ export default function Index({ conversations, activeId: initialActive, options 
             load(id);
         } else {
             setData(EMPTY);
+            setLoadError(null);
+            setFreshKey((k) => k + 1);
             window.history.replaceState(null, '', window.location.pathname);
         }
     }
@@ -183,7 +189,7 @@ export default function Index({ conversations, activeId: initialActive, options 
                             {loadError && <p className="px-4 py-2 text-xs text-red-600">{loadError}</p>}
                             <div className="flex-1 min-h-0">
                                 <ChatPanel
-                                    key={data.id || 'new'}
+                                    key={`${data.id || 'new'}-${freshKey}`}
                                     data={data}
                                     onSend={send}
                                     sending={sending}
