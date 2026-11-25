@@ -96,9 +96,9 @@ class ImageService
      * catálogo pero con un mínimo bajo (200 px): a Claude le sirve cualquier foto
      * nítida, aunque no cumpla lo que exigen los canales para publicar.
      */
-    public function storeChatImage(PublisherConversation $conversation, UploadedFile $file): string
+    public function storeChatImage(PublisherConversation $conversation, UploadedFile $file, int $minSide = 200): string
     {
-        $img = $this->normalize($file, 200);
+        $img = $this->normalize($file, $minSide);
         $path = "publisher/{$conversation->id}/" . Str::uuid() . '.jpg';
         $this->disk()->put($path, $img['jpeg'], 'public');
 

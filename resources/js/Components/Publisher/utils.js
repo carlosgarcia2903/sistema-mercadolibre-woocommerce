@@ -67,3 +67,12 @@ export function sanitizeHtml(html) {
 
     return walk(doc.body);
 }
+
+/** «Body Bebé Algodón» → «body-bebe-algodon» (para la URL del sitio). */
+export const slugify = (text) =>
+    String(text || '')
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');

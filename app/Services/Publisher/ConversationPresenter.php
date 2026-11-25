@@ -55,7 +55,8 @@ class ConversationPresenter
             'messages' => array_values(array_filter($messages, fn ($m) => $afterMessageId === null || $m['id'] > $afterMessageId)),
             'draft_key' => $draftKey,
             'draft' => $latest && $draftKey !== $knownDraftKey ? $this->draft($c, $latest) : null,
-            'images' => $this->images($c),
+            'images' => array_column($photos = $this->photos($c), 'url'),
+            'photos' => $photos,
         ];
     }
 
@@ -196,12 +197,18 @@ class ConversationPresenter
         }
     }
 
-    /** Fotos que el usuario adjuntó a la conversación, en orden. */
-    protected function images(PublisherConversation $c): array
+    /**
+     * Fotos de la conversación, en orden. Las del chat pertenecen a un mensaje visible y no se pueden quitar
+     * desde el formulario; las que se subieron desde el formulario (mensaje oculto) sí.
+     *
+     * @return array<int, array{path: string, url: string, removable: bool}>
+     */
+    protected function photos(PublisherConversation $c): array
     {
         return $c->messages()->where('role', 'user')->get()
-            ->flatMap(fn (PublisherMessage $m) => (array) $m->images)
-            ->map(fn ($p) => $this->url($p))
+            ->flatMap(fn (PublisherMessage $m) => collect((array) $m->images)->map(fn ($p) => [
+                'path' => $p, 'url' => $this->url($p), 'removable' => !$m->visible,
+            ]))
             ->values()
             ->all();
     }

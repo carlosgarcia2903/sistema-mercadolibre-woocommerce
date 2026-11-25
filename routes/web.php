@@ -138,6 +138,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/publicador', [PublisherController::class, 'index'])->name('publisher.index');
     Route::post('/publicador/conversations', [PublisherController::class, 'store'])->name('publisher.store');
+    Route::post('/publicador/manual', [PublisherController::class, 'storeManual'])->name('publisher.manual');
+    Route::get('/publicador/channels/{channel}/categories', [PublisherController::class, 'categories'])->middleware('throttle:60,1')->name('publisher.categories');
+    Route::post('/publicador/conversations/{conversation}/images', [PublisherController::class, 'uploadImages'])->middleware('throttle:30,1')->name('publisher.images.store');
+    Route::delete('/publicador/conversations/{conversation}/images', [PublisherController::class, 'removeImage'])->name('publisher.images.destroy');
     Route::get('/publicador/conversations/{conversation}', [PublisherController::class, 'show'])->name('publisher.show');
     Route::delete('/publicador/conversations/{conversation}', [PublisherController::class, 'destroy'])->name('publisher.destroy');
     Route::post('/publicador/conversations/{conversation}/messages', [PublisherController::class, 'send'])->middleware('throttle:30,1')->name('publisher.send');

@@ -6,7 +6,7 @@ const EXAMPLES = [
     'Conjunto de 2 piezas para recién nacido, $14.990 (talla única)',
 ];
 
-export default function ChatPanel({ data, onSend, sending, blockedReason, maxImages }) {
+export default function ChatPanel({ data, onSend, sending, blockedReason, maxImages, hasDraft = false }) {
     const [text, setText] = useState('');
     const [files, setFiles] = useState([]); // [{file, url}]
     const [dragging, setDragging] = useState(false);
@@ -72,9 +72,13 @@ export default function ChatPanel({ data, onSend, sending, blockedReason, maxIma
                 {data.messages.length === 0 && !running && (
                     <div className="text-center text-gray-500 dark:text-gray-400 pt-8 px-4">
                         <div className="text-4xl mb-3">✨</div>
-                        <p className="text-sm font-medium text-gray-700 dark:text-gray-200">Cuéntame qué producto quieres publicar</p>
-                        <p className="text-xs mt-1">Adjunta fotos (arrástralas o pégalas) y escribe lo que sepas: precio, tallas, material. Yo preparo el sitio web y Mercado Libre.</p>
-                        <div className="mt-4 space-y-2">
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-200">{hasDraft ? 'Estás armando este producto con el formulario' : 'Cuéntame qué producto quieres publicar'}</p>
+                        <p className="text-xs mt-1">
+                            {hasDraft
+                                ? 'Llénalo a la derecha. Si prefieres, escríbeme aquí y lo completo o mejoro por ti: veo lo que ya escribiste y las fotos que subiste.'
+                                : 'Adjunta fotos (arrástralas o pégalas) y escribe lo que sepas: precio, tallas, material. Yo preparo el sitio web y Mercado Libre.'}
+                        </p>
+                        <div className={`mt-4 space-y-2 ${hasDraft ? 'hidden' : ''}`}>
                             {EXAMPLES.map((ex) => (
                                 <button key={ex} onClick={() => setText(ex)} className="block w-full text-left text-xs rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-2 hover:bg-gray-50 dark:hover:bg-slate-800">
                                     {ex}

@@ -10,6 +10,7 @@ use App\Services\ImageService;
 use App\Services\Publisher\ConversationPresenter;
 use App\Services\Publisher\DraftPublisher;
 use App\Services\Publisher\DraftValidator;
+use App\Services\Publisher\ManualDraft;
 use App\Services\Publisher\PublisherAgent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class PublisherController extends Controller
         protected PublisherAgent $agent,
         protected DraftValidator $validator,
         protected ImageService $images,
+        protected \App\Services\Channels\ChannelManager $channels,
     ) {
     }
 
@@ -59,6 +61,104 @@ class PublisherController extends Controller
         $conversation = PublisherConversation::create(['user_id' => $request->user()?->id])->fresh();
 
         return response()->json($this->presenter->summary($conversation), 201);
+    }
+
+    /** Crea un producto con el formulario (sin IA): una conversación con un borrador en blanco para completar a mano. */
+    public function storeManual(Request $request): JsonResponse
+    {
+        $conversation = PublisherConversation::create(['user_id' => $request->user()?->id, 'title' => 'Producto manual'])->fresh();
+        $payload = ManualDraft::blank();
+
+        $conversation->drafts()->create([
+            'version' => 1,
+            'source' => 'manual',
+            // Si después se le escribe a Claude, recibe este borrador en el primer mensaje.
+            'seen_by_ai' => false,
+            'payload' => $payload,
+            'status' => 'draft',
+            'payload_hash' => ListingDraft::hashOf($payload),
+        ]);
+
+        return response()->json($this->presenter->summary($conversation), 201);
+    }
+
+    /**
+     * Sube fotos desde el formulario. Quedan en un mensaje oculto de la conversación: el producto las usa al
+     * publicar y, si luego se le escribe a Claude, también las ve. Aquí rige el mínimo de los canales (500 px).
+     */
+    public function uploadImages(Request $request, PublisherConversation $conversation): JsonResponse
+    {
+        abort_if($this->isRunning($conversation), 409, 'Claude está trabajando; espera a que termine.');
+
+        $request->validate([
+            'images' => ['required', 'array', 'min:1'],
+            'images.*' => ['file', 'max:' . config('catalog.images.max_kb')],
+        ]);
+
+        $max = (int) config('catalog.images.max_per_product');
+        $current = $conversation->messages()->where('role', 'user')->get()->sum(fn ($m) => count((array) $m->images));
+        if ($current + count($request->file('images')) > $max) {
+            return response()->json(['message' => "Máximo {$max} fotos por producto (ya hay {$current})."], 422);
+        }
+
+        $paths = [];
+        try {
+            foreach ($request->file('images') as $file) {
+                $paths[] = $this->images->storeChatImage($conversation, $file, (int) config('catalog.images.min_side'));
+            }
+        } catch (\Throwable $e) {
+            foreach ($paths as $stored) {
+                $this->images->disk()->delete($stored);
+            }
+            throw $e;
+        }
+
+        $conversation->messages()->create([
+            'role' => 'user',
+            'visible' => false,
+            'content' => [['type' => 'text', 'text' => '(Fotos agregadas desde el formulario del producto.)']],
+            'images' => $paths,
+        ]);
+
+        return response()->json($this->presenter->full($conversation->fresh()));
+    }
+
+    /** Quita una foto subida desde el formulario (las del chat no se tocan: son parte de la conversación). */
+    public function removeImage(Request $request, PublisherConversation $conversation): JsonResponse
+    {
+        abort_if($this->isRunning($conversation), 409, 'Claude está trabajando; espera a que termine.');
+
+        $path = (string) $request->validate(['path' => ['required', 'string']])['path'];
+
+        $row = $conversation->messages()->where('role', 'user')->where('visible', false)->get()
+            ->first(fn ($m) => in_array($path, (array) $m->images, true));
+        if (!$row) {
+            return response()->json(['message' => 'Esa foto no se puede quitar desde aquí.'], 422);
+        }
+
+        $left = array_values(array_diff((array) $row->images, [$path]));
+        $left ? $row->update(['images' => $left]) : $row->delete();
+        $this->images->disk()->delete($path);
+
+        return response()->json($this->presenter->full($conversation->fresh()));
+    }
+
+    /** Busca categorías de una plataforma a partir de un texto («body bebé algodón»). */
+    public function categories(Request $request, string $channel): JsonResponse
+    {
+        abort_unless(in_array($channel, config('publisher.channels'), true), 404);
+        $query = trim((string) $request->query('q', ''));
+        if (mb_strlen($query) < 3) {
+            return response()->json(['data' => []]);
+        }
+
+        try {
+            return response()->json(['data' => $this->channels->for($channel)->suggestCategories($query, 8)]);
+        } catch (\App\Services\Channels\ChannelNotImplementedException) {
+            return response()->json(['message' => 'Esta plataforma no usa categorías.'], 422);
+        } catch (\Throwable) {
+            return response()->json(['message' => 'No se pudo consultar las categorías en este momento. Intenta de nuevo.'], 502);
+        }
     }
 
     public function destroy(PublisherConversation $conversation): JsonResponse

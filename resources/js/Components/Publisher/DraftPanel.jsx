@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MercadoLibreEditor, ProductEditor, SiteEditor } from './Editors';
 import MercadoLibrePreview from './MercadoLibrePreview';
 import SitePreview from './SitePreview';
+import PhotosSection from './PhotosSection';
 import { Issues } from './ui';
 import { clone, errorMessage, fmtCLP } from './utils';
 
@@ -18,9 +19,11 @@ const statusStyle = {
     approved: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
 };
 
-export default function DraftPanel({ conversationId, draft, images, busy, onDraftSaved, onDirtyChange }) {
-    const [tab, setTab] = useState('site');
-    const [mode, setMode] = useState('preview'); // preview | edit
+export default function DraftPanel({ conversationId, draft, images, photos = [], busy, onDraftSaved, onDirtyChange }) {
+    // Un producto recién creado con el formulario se abre listo para llenar; los de Claude, en vista previa.
+    const blank = draft?.source === 'manual' && draft?.version === 1;
+    const [tab, setTab] = useState(blank ? 'product' : 'site');
+    const [mode, setMode] = useState(blank ? 'edit' : 'preview'); // preview | edit
     const [payload, setPayload] = useState(draft ? clone(draft.payload) : null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
@@ -58,6 +61,22 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
         setError(null);
         try {
             const { data } = await axios.patch(route('publisher.drafts.update', draft.id), { payload });
+            onDraftSaved(data);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // Elegir categoría guarda el borrador (con lo escrito) para traer los atributos que esa categoría exige.
+    async function pickCategory(category) {
+        const next = clone(payload);
+        next.channels.mercadolibre = { ...next.channels.mercadolibre, category_id: category.id };
+        setSaving(true);
+        setError(null);
+        try {
+            const { data } = await axios.patch(route('publisher.drafts.update', draft.id), { payload: next });
             onDraftSaved(data);
         } catch (e) {
             setError(errorMessage(e));
@@ -254,11 +273,15 @@ export default function DraftPanel({ conversationId, draft, images, busy, onDraf
                     </p>
                 )}
 
+                {tab === 'product' && (
+                    <PhotosSection conversationId={conversationId} photos={photos} busy={locked} onChange={onDraftSaved} />
+                )}
+
                 {showEditor ? (
                     <>
                         {tab === 'product' && <ProductEditor payload={payload} onChange={setPayload} />}
                         {tab === 'site' && <SiteEditor payload={payload} onChange={setPayload} />}
-                        {tab === 'mercadolibre' && <MercadoLibreEditor payload={payload} onChange={setPayload} context={draft.mercadolibre} />}
+                        {tab === 'mercadolibre' && <MercadoLibreEditor payload={payload} onChange={setPayload} context={draft.mercadolibre} onPickCategory={pickCategory} disabled={locked || saving} />}
                     </>
                 ) : (
                     <>

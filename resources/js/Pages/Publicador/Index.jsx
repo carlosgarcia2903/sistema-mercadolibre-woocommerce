@@ -126,6 +126,20 @@ export default function Index({ conversations, activeId: initialActive, options 
         touchList(res.id, { has_draft: true });
     }
 
+    // Producto con formulario (sin chat): se crea con un borrador en blanco y se abre listo para llenar.
+    async function createManual() {
+        if (dirty && !confirm('Tienes cambios sin guardar en el borrador. ¿Descartarlos?')) return;
+        try {
+            const { data: created } = await axios.post(route('publisher.manual'));
+            setList((prev) => [created, ...prev]);
+            setDirty(false);
+            setActiveId(null);
+            select(created.id);
+        } catch (e) {
+            alert(errorMessage(e));
+        }
+    }
+
     async function remove() {
         if (!data?.id || !confirm('¿Eliminar esta conversación y sus fotos? No se puede deshacer.')) return;
         try {
@@ -146,9 +160,10 @@ export default function Index({ conversations, activeId: initialActive, options 
 
             <div className="lg:hidden flex gap-2 mb-3">
                 <select value={activeId || ''} onChange={(e) => select(e.target.value ? Number(e.target.value) : null)} className="flex-1 rounded-lg border-gray-300 dark:border-slate-700 dark:bg-slate-800 text-sm">
-                    <option value="">＋ Producto nuevo</option>
+                    <option value="">＋ Producto nuevo (chat)</option>
                     {list.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
+                <button onClick={createManual} className="px-3 rounded-lg border border-brand-500 text-brand-600 text-sm">＋ Manual</button>
                 <div className="flex rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden text-sm">
                     {[['chat', 'Chat'], ['draft', 'Vista previa']].map(([k, label]) => (
                         <button key={k} onClick={() => setMobileTab(k)} className={`px-3 ${mobileTab === k ? 'bg-brand-500 text-white' : 'bg-white dark:bg-slate-900'}`}>{label}</button>
@@ -158,7 +173,10 @@ export default function Index({ conversations, activeId: initialActive, options 
 
             <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
                 <aside className={`hidden lg:flex flex-col ${card} ${panelHeight}`}>
-                    <button onClick={() => select(null)} className="m-3 px-3 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium hover:bg-brand-600">＋ Producto nuevo</button>
+                    <div className="m-3 space-y-2">
+                        <button onClick={() => select(null)} className="w-full px-3 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium hover:bg-brand-600">＋ Producto nuevo (chat)</button>
+                        <button onClick={createManual} className="w-full px-3 py-2 rounded-lg border border-brand-500 text-brand-600 text-sm font-medium hover:bg-brand-50 dark:hover:bg-slate-800">＋ Producto manual (formulario)</button>
+                    </div>
                     <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
                         {list.length === 0 && <p className="text-xs text-gray-400 px-2 py-4">Aún no hay conversaciones.</p>}
                         {list.map((c) => (
@@ -194,6 +212,7 @@ export default function Index({ conversations, activeId: initialActive, options 
                                     onSend={send}
                                     sending={sending}
                                     maxImages={options.maxImages}
+                                    hasDraft={!!draft}
                                     blockedReason={dirty ? 'Guarda o descarta tus cambios del borrador antes de escribirle a Claude.' : null}
                                 />
                             </div>
@@ -205,9 +224,11 @@ export default function Index({ conversations, activeId: initialActive, options 
 
                 <section className={`${card} ${panelHeight} ${mobileTab === 'draft' ? 'block' : 'hidden'} lg:block`}>
                     <DraftPanel
+                        key={data?.id ?? 'sin-conversacion'}
                         conversationId={data?.id}
                         draft={draft}
                         images={data?.images || []}
+                        photos={data?.photos || []}
                         busy={running}
                         onDraftSaved={onDraftSaved}
                         onDirtyChange={setDirty}

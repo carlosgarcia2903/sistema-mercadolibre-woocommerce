@@ -1,4 +1,6 @@
-import { AGE_GROUPS, GENDERS } from './utils';
+import axios from 'axios';
+import { useEffect, useState } from 'react';
+import { AGE_GROUPS, GENDERS, errorMessage, slugify } from './utils';
 import { Counter, Field, inputCls } from './ui';
 
 const emptyVariant = { size: '', color: '', price: 0, channel_prices: { mercadolibre: null }, stock: null, sku: null };
@@ -65,6 +67,7 @@ export function ProductEditor({ payload, onChange }) {
 
 export function SiteEditor({ payload, onChange }) {
     const s = payload.channels?.site || {};
+    const name = payload.product?.name || '';
     const set = (patch) => onChange({ ...payload, channels: { ...payload.channels, site: { ...s, ...patch } } });
     const faq = s.faq || [];
 
@@ -73,12 +76,14 @@ export function SiteEditor({ payload, onChange }) {
             <Field label="Palabra clave principal"><input className={inputCls} value={s.focus_keyword || ''} onChange={(e) => set({ focus_keyword: e.target.value })} /></Field>
             <Field label="Título SEO" counter={<Counter value={s.seo_title} ideal={60} />}>
                 <input className={inputCls} value={s.seo_title || ''} onChange={(e) => set({ seo_title: e.target.value })} />
+                {name && !s.seo_title && <button type="button" onClick={() => set({ seo_title: name.slice(0, 60) })} className="mt-1 text-[11px] text-brand-600 hover:underline">Usar el nombre del producto</button>}
             </Field>
             <Field label="Meta description" counter={<Counter value={s.meta_description} ideal={160} />}>
                 <textarea className={inputCls} rows={2} value={s.meta_description || ''} onChange={(e) => set({ meta_description: e.target.value })} />
             </Field>
-            <Field label="Slug (URL)" hint="Minúsculas, sin tildes, con guiones.">
+            <Field label="Slug (URL)" hint="Minúsculas, sin tildes, con guiones. Una vez publicado no cambia.">
                 <input className={inputCls} value={s.slug || ''} onChange={(e) => set({ slug: e.target.value })} />
+                {name && !s.slug && <button type="button" onClick={() => set({ slug: slugify(name) })} className="mt-1 text-[11px] text-brand-600 hover:underline">Generar desde el nombre</button>}
             </Field>
             <Field label="Descripción (HTML simple: h2, p, ul, li, strong)">
                 <textarea className={`${inputCls} font-mono text-xs`} rows={8} value={s.description_html || ''} onChange={(e) => set({ description_html: e.target.value })} />
@@ -103,9 +108,51 @@ export function SiteEditor({ payload, onChange }) {
     );
 }
 
+/** Busca categorías de la plataforma por texto («body bebé algodón») y devuelve la elegida. */
+function CategoryPicker({ channel, current, onPick, disabled }) {
+    const [q, setQ] = useState('');
+    const [rows, setRows] = useState(null);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        if (q.trim().length < 3) { setRows(null); setError(null); return; }
+        const t = setTimeout(async () => {
+            try {
+                const { data } = await axios.get(route('publisher.categories', channel), { params: { q } });
+                setRows(data.data);
+                setError(null);
+            } catch (e) {
+                setRows(null);
+                setError(errorMessage(e));
+            }
+        }, 400);
+        return () => clearTimeout(t);
+    }, [q]);
+
+    return (
+        <div className="space-y-2">
+            <input className={`${inputCls} bg-gray-50 dark:bg-slate-800/60`} readOnly value={current || 'Sin categoría: búscala abajo'} />
+            <input className={inputCls} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} placeholder="Buscar categoría: «body bebé algodón», «pijama niña»…" />
+            {error && <p className="text-xs text-red-600">{error}</p>}
+            {rows && rows.length === 0 && <p className="text-xs text-gray-400">Sin resultados: prueba con otras palabras.</p>}
+            {rows && rows.length > 0 && (
+                <ul className="rounded-lg border border-gray-200 dark:border-slate-700 divide-y divide-gray-100 dark:divide-slate-800">
+                    {rows.map((c) => (
+                        <li key={c.id}>
+                            <button type="button" onClick={() => { onPick(c); setQ(''); setRows(null); }} className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-800">
+                                <span className="font-medium">{c.name}</span> <span className="text-gray-400">{c.path} · {c.id}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 const LISTING_TYPES = { gold_special: 'Clásica (gold_special)', gold_pro: 'Premium (gold_pro)', free: 'Gratuita (free)' };
 
-export function MercadoLibreEditor({ payload, onChange, context }) {
+export function MercadoLibreEditor({ payload, onChange, context, onPickCategory, disabled }) {
     const m = payload.channels?.mercadolibre || {};
     const set = (patch) => onChange({ ...payload, channels: { ...payload.channels, mercadolibre: { ...m, ...patch } } });
     const attrs = m.attributes || [];
@@ -127,8 +174,9 @@ export function MercadoLibreEditor({ payload, onChange, context }) {
             <Field label="Título (family_name)" counter={<Counter value={m.family_name} max={max} />}>
                 <input className={inputCls} value={m.family_name || ''} onChange={(e) => set({ family_name: e.target.value })} />
             </Field>
-            <Field label="Categoría" hint="La elige Claude con las categorías reales de Mercado Libre; pídele otra por el chat si no calza.">
-                <input className={`${inputCls} bg-gray-50 dark:bg-slate-800/60`} readOnly value={`${context?.rules?.path || ''} (${m.category_id || 'sin categoría'})`} />
+            <Field label="Categoría de Mercado Libre" hint="Se busca entre las categorías reales de Mercado Libre. Al elegir una se cargan sus atributos obligatorios (y se guarda lo que ya escribiste).">
+                <CategoryPicker channel="mercadolibre" disabled={disabled} onPick={onPickCategory}
+                    current={m.category_id ? `${context?.rules?.path || ''} (${m.category_id})` : null} />
             </Field>
             <Field label="Tipo de publicación">
                 <select className={inputCls} value={m.listing_type_id || 'gold_special'} onChange={(e) => set({ listing_type_id: e.target.value })}>
