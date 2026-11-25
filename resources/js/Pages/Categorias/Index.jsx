@@ -1,16 +1,21 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Modal from '@/Components/Modal';
 import { inputCls, labelCls } from '@/Components/Catalog/ProductEditor';
+import { FlashBar, ImageField } from '@/Components/Site/Fields';
+import { Reorder } from 'framer-motion';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-const EMPTY = { name: '', slug: '', parent_id: '', description: '', seo_title: '', seo_description: '', is_active: true, sort_order: '' };
+const EMPTY = { name: '', title: '', banner_path: '', banner_alt: '', slug: '', parent_id: '', description: '', seo_title: '', seo_description: '', is_active: true, sort_order: '' };
 
 export default function Index({ auth, categories, publicPath }) {
     const { flash, errors } = usePage().props;
     const [editing, setEditing] = useState(null); // null | 'new' | category
     const [form, setForm] = useState(EMPTY);
     const [saving, setSaving] = useState(false);
+    const [sorting, setSorting] = useState(null); // categoría cuyos productos se ordenan
+    const [items, setItems] = useState([]);
+    const [loadingItems, setLoadingItems] = useState(false);
 
     const tops = categories.filter((c) => !c.parent_id);
     const childrenOf = (id) => categories.filter((c) => c.parent_id === id);
@@ -20,7 +25,7 @@ export default function Index({ auth, categories, publicPath }) {
     function open(cat) {
         setEditing(cat);
         setForm(cat === 'new' ? EMPTY : {
-            name: cat.name, slug: cat.slug, parent_id: cat.parent_id || '', description: cat.description || '',
+            name: cat.name, title: cat.title || '', banner_path: cat.banner_path || '', banner_alt: cat.banner_alt || '', slug: cat.slug, parent_id: cat.parent_id || '', description: cat.description || '',
             seo_title: cat.seo_title || '', seo_description: cat.seo_description || '', is_active: cat.is_active, sort_order: cat.sort_order ?? '',
         });
     }
@@ -36,6 +41,25 @@ export default function Index({ auth, categories, publicPath }) {
     function remove() {
         if (!confirm(`¿Eliminar «${editing.name}»? Sus ${editing.products_count} producto(s) NO se borran, solo pierden esta categoría.`)) return;
         router.delete(route('categories.destroy', editing.id), { preserveScroll: true, onSuccess: () => setEditing(null) });
+    }
+
+    async function openSort(c) {
+        setSorting(c);
+        setItems([]);
+        setLoadingItems(true);
+        try {
+            const { data } = await window.axios.get(route('categories.products', c.id));
+            setItems(data.products);
+        } finally {
+            setLoadingItems(false);
+        }
+    }
+
+    function saveSort() {
+        setSaving(true);
+        router.put(route('categories.products.sort', sorting.id), { items: items.map((p) => ({ id: p.id, is_featured: p.is_featured })) }, {
+            preserveScroll: true, onFinish: () => setSaving(false), onSuccess: () => setSorting(null),
+        });
     }
 
     function toggle(c) {
@@ -54,7 +78,10 @@ export default function Index({ auth, categories, publicPath }) {
                     {c.is_active ? 'Activa' : 'Oculta'}
                 </button>
             </td>
-            <td className="py-2.5 px-4 text-right text-violet-600 text-sm font-medium">Editar</td>
+            <td className="py-2.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => openSort(c)} className="text-sm text-gray-600 dark:text-gray-300 hover:text-violet-600 mr-4">Orden y destacados</button>
+                <button onClick={() => open(c)} className="text-violet-600 text-sm font-medium">Editar</button>
+            </td>
         </tr>
     );
 
@@ -74,7 +101,7 @@ export default function Index({ auth, categories, publicPath }) {
                         </div>
                     </div>
 
-                    {flash?.success && <div className="rounded-xl bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-4 py-3 text-sm">{flash.success}</div>}
+                    <FlashBar flash={flash} />
 
                     <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 overflow-hidden">
                         <table className="min-w-full text-sm">
@@ -114,8 +141,17 @@ export default function Index({ auth, categories, publicPath }) {
                                 </select>{err('parent_id')}
                             </div>
                             <div className="sm:col-span-2">
-                                <label className={labelCls}>Descripción (se muestra en la página de la categoría)</label>
-                                <textarea className={inputCls} rows={3} value={form.description} onChange={set('description')} />
+                                <label className={labelCls}>Título de la página (si lo dejas vacío se usa el nombre)</label>
+                                <input className={inputCls} value={form.title} onChange={set('title')} />{err('title')}
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label className={labelCls}>Descripción / introducción (se muestra en la página de la categoría)</label>
+                                <textarea className={inputCls} rows={4} value={form.description} onChange={set('description')} />{err('description')}
+                                <p className="text-[11px] text-gray-400 mt-1">Texto plano o HTML con: h2, h3, h4, p, ul, ol, li, strong, b, em, i, br. Lo demás se elimina al guardar.</p>
+                            </div>
+                            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <ImageField label="Imagen de banner" value={form.banner_path} onChange={(p) => setForm((f) => ({ ...f, banner_path: p }))} hint="Mínimo 300 px por lado." />
+                                <div><label className={labelCls}>Texto alternativo del banner</label><input className={inputCls} value={form.banner_alt} onChange={set('banner_alt')} />{err('banner_path')}</div>
                             </div>
                             <div className="sm:col-span-2 rounded-xl bg-gray-50 dark:bg-slate-800/60 p-4 space-y-3">
                                 <p className="text-sm font-medium">SEO de la página</p>
@@ -136,6 +172,33 @@ export default function Index({ auth, categories, publicPath }) {
                             </div>
                         </div>
                     </form>
+                )}
+            </Modal>
+
+            <Modal show={!!sorting} onClose={() => setSorting(null)} maxWidth="2xl">
+                {sorting && (
+                    <div className="p-6 space-y-4 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100">
+                        <div>
+                            <h3 className="font-semibold">Orden y destacados de «{sorting.name}»</h3>
+                            <p className="text-xs text-gray-500 mt-1">Arrastra para ordenar y marca ★ los destacados: el sitio los muestra primero (orden «destacados»). Los borradores se ven atenuados porque el sitio no los muestra.</p>
+                        </div>
+                        {loadingItems && <p className="text-sm text-gray-400">Cargando…</p>}
+                        {!loadingItems && items.length === 0 && <p className="text-sm text-gray-400">Esta categoría aún no tiene productos.</p>}
+                        <Reorder.Group axis="y" values={items} onReorder={setItems} className="space-y-1.5 max-h-[55vh] overflow-y-auto">
+                            {items.map((p) => (
+                                <Reorder.Item key={p.id} value={p} className={`flex items-center gap-3 rounded-lg border border-gray-200 dark:border-slate-700 p-2 cursor-grab active:cursor-grabbing bg-white dark:bg-slate-900 ${p.status === 'active' ? '' : 'opacity-50'}`}>
+                                    <span className="text-gray-300 select-none">⠿</span>
+                                    {p.photo ? <img src={p.photo} alt="" className="w-10 h-10 rounded object-cover" /> : <div className="w-10 h-10 rounded bg-gray-100 dark:bg-slate-800" />}
+                                    <span className="flex-1 text-sm truncate">{p.name}{p.status !== 'active' && <em className="text-xs text-gray-400 ml-2">({p.status === 'draft' ? 'borrador' : p.status})</em>}</span>
+                                    <button type="button" onClick={() => setItems((l) => l.map((x) => (x.id === p.id ? { ...x, is_featured: !x.is_featured } : x)))} className={`text-xl leading-none ${p.is_featured ? 'text-amber-400' : 'text-gray-300 hover:text-amber-300'}`} title="Destacado">★</button>
+                                </Reorder.Item>
+                            ))}
+                        </Reorder.Group>
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setSorting(null)} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-sm">Cancelar</button>
+                            <button type="button" disabled={saving || loadingItems || items.length === 0} onClick={saveSort} className="px-5 py-2 rounded-lg bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 disabled:opacity-50">{saving ? 'Guardando…' : 'Guardar orden'}</button>
+                        </div>
+                    </div>
                 )}
             </Modal>
         </AuthenticatedLayout>

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,5 +31,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        // Solo administradores editan lo que ve el público (menús, home, páginas y categorías del sitio).
+        Gate::define('manage-site', fn (\App\Models\User $user) => (bool) $user->is_admin);
     }
 }

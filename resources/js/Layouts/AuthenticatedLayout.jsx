@@ -55,6 +55,11 @@ export default function AuthenticatedLayout({ header, children }) {
                             <NavLink href={route('stock.index')} active={route().current('stock.index')}>
                                 Stock
                             </NavLink>
+                            {user?.is_admin && (
+                                <NavLink href={route('site.index')} active={route().current('site.index')}>
+                                    Sitio web
+                                </NavLink>
+                            )}
                             <OrdersMenu />
                             <NavLink href={route('claims.index')} active={route().current('claims.index')}>
                                 <span className="flex w-full items-center justify-between">
@@ -170,6 +175,11 @@ export default function AuthenticatedLayout({ header, children }) {
                                 <ResponsiveNavLink href={route('stock.index')} active={route().current('stock.index')}>
                                     Stock
                                 </ResponsiveNavLink>
+                                {user?.is_admin && (
+                                    <ResponsiveNavLink href={route('site.index')} active={route().current('site.index')}>
+                                        Sitio web
+                                    </ResponsiveNavLink>
+                                )}
                                 <OrdersMenu mobile label="Productos" routeName="products.index" badges={false} onNavigate={() => setShowingNavigationDropdown(false)} />
                                 <OrdersMenu mobile onNavigate={() => setShowingNavigationDropdown(false)} />
                                 <ResponsiveNavLink href={route('claims.index')} active={route().current('claims.index')}>

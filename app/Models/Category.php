@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class Category extends Model
 {
-    protected $fillable = ['parent_id', 'name', 'slug', 'description', 'seo_title', 'seo_description', 'is_active', 'sort_order'];
+    protected $fillable = ['parent_id', 'name', 'title', 'banner_path', 'banner_alt', 'slug', 'description', 'seo_title', 'seo_description', 'is_active', 'sort_order'];
 
     protected $casts = ['is_active' => 'boolean'];
 
@@ -23,7 +23,7 @@ class Category extends Model
 
     public function products()
     {
-        return $this->belongsToMany(Product::class)->where('products.source', Product::SOURCE_CATALOG);
+        return $this->belongsToMany(Product::class)->withPivot(['position', 'is_featured'])->where('products.source', Product::SOURCE_CATALOG);
     }
 
     public function scopeActive($query)

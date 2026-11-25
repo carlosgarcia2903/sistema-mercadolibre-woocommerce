@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\ProductVariant;
+use App\Models\SitePage;
 use App\Services\Site\SiteCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,11 +32,13 @@ class SiteCatalogController extends Controller
             'color' => ['nullable', 'string', 'max:60'],
             'min_price' => ['nullable', 'integer', 'min:0'],
             'max_price' => ['nullable', 'integer', 'min:0'],
-            'sort' => ['nullable', Rule::in(['newest', 'name', 'price_asc', 'price_desc'])],
+            'sort' => ['nullable', Rule::in(['newest', 'name', 'price_asc', 'price_desc', 'featured'])],
         ]);
 
         $inStockOnly = (bool) config('site.hide_out_of_stock');
         $variantFilter = fn ($query) => $inStockOnly ? $query->where('stock', '>', 0) : $query;
+
+        $category = isset($f['category']) ? Category::active()->where('slug', $f['category'])->first() : null;
 
         $query = $this->catalog->visible()
             ->with(['images', 'categories', 'variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
@@ -47,7 +50,7 @@ class SiteCatalogController extends Controller
             })
             ->when($f['gender'] ?? null, fn ($q, $v) => $q->where('gender', $v))
             ->when($f['age_group'] ?? null, fn ($q, $v) => $q->where('age_group', $v))
-            ->when($f['category'] ?? null, fn ($q, $slug) => $q->whereHas('categories', fn ($c) => $c->where('slug', $slug)->where('is_active', true)))
+            ->when($f['category'] ?? null, fn ($q, $slug) => $q->whereHas('categories', fn ($c) => $c->whereIn('categories.id', $category ? $this->categoryIds($category) : [0])))
             ->when($f['size'] ?? null, fn ($q, $v) => $q->whereHas('variants', fn ($w) => $variantFilter($w->where('size', $v))))
             ->when($f['color'] ?? null, fn ($q, $v) => $q->whereHas('variants', fn ($w) => $variantFilter($w->where('color', $v))))
             ->when(isset($f['min_price']), fn ($q) => $q->whereHas('variants', fn ($w) => $variantFilter($w->where('sale_price', '>=', $f['min_price']))))
@@ -57,6 +60,7 @@ class SiteCatalogController extends Controller
             'name' => $query->orderBy('name'),
             'price_asc' => $query->orderBy('price_min')->orderBy('name'),
             'price_desc' => $query->orderByDesc('price_min')->orderBy('name'),
+            'featured' => $this->orderFeatured($query, $category),
             default => $query->orderByDesc('updated_at')->orderByDesc('id'),
         };
 
@@ -109,16 +113,33 @@ class SiteCatalogController extends Controller
         ]]);
     }
 
-    /** Categorías activas para el menú y las páginas de categoría (con cuántos productos visibles tiene cada una). */
+    /** Id de la categoría y de sus subcategorías activas (una principal muestra también lo de sus hijas). */
+    protected function categoryIds(Category $c): array
+    {
+        return Category::active()->where('parent_id', $c->id)->pluck('id')->prepend($c->id)->all();
+    }
+
+    /**
+     * Destacados primero, luego el orden manual (los sin orden al final) y por último las novedades.
+     * Con `category` rige el orden de esa categoría; sin ella, basta estar destacado en cualquiera.
+     */
+    protected function orderFeatured($query, ?Category $category): void
+    {
+        $scope = $category ? 'cp.category_id = ?' : '1 = 1';
+        $bind = $category ? [$category->id] : [];
+        $row = "from category_product cp where cp.product_id = products.id and {$scope}";
+
+        $query->orderByRaw("coalesce((select max(cp.is_featured) {$row}), 0) desc", $bind)
+            ->orderByRaw("(select min(cp.position) {$row}) is null asc", $bind)
+            ->orderByRaw("(select min(cp.position) {$row}) asc", $bind)
+            ->orderByDesc('updated_at')->orderByDesc('id');
+    }
+
+    /** Categorías visibles (activas y con productos visibles), en el orden del menú. */
     public function categories(): JsonResponse
     {
-        $visible = $this->catalog->visible()->pluck('products.id');
-
-        $rows = Category::active()->with('parent')
-            ->withCount(['products as product_count' => fn ($q) => $q->whereIn('products.id', $visible)])
-            ->orderBy('sort_order')->orderBy('name')->get();
-
-        return response()->json(['data' => $rows->map(fn ($c) => $this->catalog->category($c, (int) $c->product_count))->values()]);
+        return response()->json(['data' => $this->catalog->visibleCategories()
+            ->map(fn ($r) => $this->catalog->category($r['category'], $r['count']))->values()]);
     }
 
     public function category(string $slug): JsonResponse
@@ -129,7 +150,7 @@ class SiteCatalogController extends Controller
             return response()->json(['message' => 'Categoría no encontrada.'], 404);
         }
 
-        $count = $this->catalog->visible()->whereHas('categories', fn ($q) => $q->where('categories.id', $c->id))->count();
+        $count = $this->catalog->visible()->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $this->categoryIds($c)))->count();
 
         return response()->json(['data' => $this->catalog->category($c, $count) + [
             'children' => $c->children->map(fn ($k) => ['slug' => $k->slug, 'name' => $k->name])->values()->all(),
@@ -139,11 +160,24 @@ class SiteCatalogController extends Controller
     /** Para que el sitio arme su sitemap.xml sin paginar todo el catálogo. */
     public function sitemap(): JsonResponse
     {
-        return response()->json(['data' => $this->catalog->visible()->orderBy('slug')->get(['id', 'slug', 'updated_at'])
-            ->map(fn ($p) => [
+        // `data` sigue siendo la lista de productos (no rompe al sitio actual); categorías y páginas van aparte.
+        return response()->json([
+            'data' => $this->catalog->visible()->orderBy('slug')->get(['id', 'slug', 'updated_at'])
+                ->map(fn ($p) => [
+                    'slug' => $p->slug,
+                    'canonical_path' => $this->catalog->canonicalPath($p),
+                    'updated_at' => $p->updated_at->toIso8601String(),
+                ])->values(),
+            'categories' => $this->catalog->visibleCategories()->map(fn ($r) => [
+                'slug' => $r['category']->slug,
+                'canonical_path' => str_replace('{slug}', $r['category']->slug, config('site.category_path')),
+                'updated_at' => $r['category']->updated_at->toIso8601String(),
+            ])->values(),
+            'pages' => SitePage::active()->orderBy('slug')->get()->map(fn ($p) => [
                 'slug' => $p->slug,
-                'canonical_path' => $this->catalog->canonicalPath($p),
+                'canonical_path' => str_replace('{slug}', $p->slug, config('site.page_path')),
                 'updated_at' => $p->updated_at->toIso8601String(),
-            ])->values()]);
+            ])->values(),
+        ]);
     }
 }

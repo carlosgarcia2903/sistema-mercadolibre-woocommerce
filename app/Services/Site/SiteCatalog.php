@@ -2,10 +2,13 @@
 
 namespace App\Services\Site;
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -122,21 +125,55 @@ class SiteCatalog
         ], fn ($v) => $v !== null && $v !== '');
     }
 
+    /**
+     * Categorías que el sitio puede mostrar: activas y con al menos un producto visible. El conteo de
+     * una categoría principal incluye los productos de sus subcategorías activas.
+     *
+     * @return \Illuminate\Support\Collection<int, array{category: Category, count: int}>
+     */
+    public function visibleCategories()
+    {
+        $visible = $this->visible()->pluck('products.id')->all();
+        $pairs = $visible ? DB::table('category_product')->whereIn('product_id', $visible)->get(['category_id', 'product_id']) : collect();
+        $own = $pairs->groupBy('category_id')->map(fn ($g) => $g->pluck('product_id')->all());
+
+        $categories = Category::active()->with('parent')->orderBy('sort_order')->orderBy('name')->get();
+        $childrenOf = $categories->groupBy('parent_id');
+
+        return $categories->map(function (Category $c) use ($own, $childrenOf) {
+            $ids = collect($own->get($c->id, []));
+            foreach ($childrenOf->get($c->id, []) as $child) {
+                $ids = $ids->merge($own->get($child->id, []));
+            }
+
+            return ['category' => $c, 'count' => $ids->unique()->count()];
+        })->filter(fn ($r) => $r['count'] > 0)->values();
+    }
+
     /** Categoría tal como la ve el sitio (menú y página de categoría), con su SEO y su padre. */
-    public function category(\App\Models\Category $c, int $productCount): array
+    public function category(Category $c, int $productCount): array
     {
         $path = str_replace('{slug}', $c->slug, config('site.category_path'));
         $base = config('site.public_url');
+        $raw = (string) $c->description;
+        $html = $raw === '' ? '' : (str_contains($raw, '<') ? HtmlSanitizer::clean($raw) : HtmlSanitizer::fromPlainText($raw));
+        $plain = trim(preg_replace('/\s+/u', ' ', strip_tags($html)));
+        $parent = $c->parent && $c->parent->is_active ? $c->parent : null;
 
         return [
             'slug' => $c->slug,
             'name' => $c->name,
-            'description' => $c->description,
-            'parent' => $c->parent && $c->parent->is_active ? ['slug' => $c->parent->slug, 'name' => $c->parent->name] : null,
+            'title' => $c->title ?: $c->name,
+            'description' => $plain !== '' ? $plain : null,
+            'description_html' => $html !== '' ? $html : null,
+            'image' => $c->banner_path ? ['url' => $this->assetUrl($c->banner_path), 'alt' => $c->banner_alt ?: $c->name] : null,
+            'parent_slug' => $parent?->slug,
+            'parent' => $parent ? ['slug' => $parent->slug, 'name' => $parent->name] : null,
             'product_count' => $productCount,
+            'sort_order' => (int) $c->sort_order,
             'seo' => [
-                'title' => $c->seo_title ?: $c->name,
-                'description' => $c->seo_description ?: ($c->description ? Str::limit(trim(strip_tags($c->description)), 160) : null),
+                'title' => $c->seo_title ?: ($c->title ?: $c->name),
+                'description' => $c->seo_description ?: ($plain !== '' ? Str::limit($plain, 160) : null),
                 'canonical_path' => $path,
                 'canonical_url' => $base ? $base . $path : null,
             ],
@@ -158,6 +195,17 @@ class SiteCatalog
         $pool = $available->isNotEmpty() ? $available : $p->variants;
 
         return $pool->map(fn ($v) => (int) round($v->sale_price))->values()->all();
+    }
+
+    /** Dirección absoluta de una imagen del sitio (banner, hero…) guardada como ruta relativa en el disco de fotos. */
+    public function assetUrl(?string $path): ?string
+    {
+        if (!$path) {
+            return null;
+        }
+        $base = config('site.assets_url');
+
+        return $base ? $base . '/storage/' . ltrim($path, '/') : Storage::disk(config('catalog.image_disk'))->url($path);
     }
 
     /** Dirección pública de la foto. `SITE_ASSETS_URL` la fija aparte de APP_URL (útil en local o con un CDN). */

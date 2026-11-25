@@ -10,6 +10,7 @@ return [
     'public_url' => rtrim((string) env('SITE_PUBLIC_URL', ''), '/'),
     'product_path' => env('SITE_PRODUCT_PATH', '/producto/{slug}'),
     'category_path' => env('SITE_CATEGORY_PATH', '/categoria/{slug}'),
+    'page_path' => env('SITE_PAGE_PATH', '/paginas/{slug}'),
 
     // El sitio solo ve productos con al menos una variante con stock.
     'hide_out_of_stock' => (bool) env('SITE_HIDE_OUT_OF_STOCK', true),

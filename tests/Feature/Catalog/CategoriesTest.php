@@ -99,7 +99,7 @@ class CategoriesTest extends TestCase
 
         $list = $this->api('/categories')->assertOk()->json('data');
         $this->assertSame(['bodys', 'ropa'], array_column($list, 'slug'));                          // orden del menú; la oculta no sale
-        $this->assertSame([1, 0], array_column($list, 'product_count'));
+        $this->assertSame([1, 1], array_column($list, 'product_count'));   // la principal cuenta los productos de sus hijas
         $this->assertSame(['slug' => 'ropa', 'name' => 'Ropa'], $list[0]['parent']);
 
         $d = $this->api('/categories/ropa')->assertOk()->json('data');

@@ -10,6 +10,7 @@ use App\Http\Controllers\PublisherController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RentabilidadController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\SiteAdminController;
 use App\Http\Controllers\StockController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -116,10 +117,24 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/products/{product}/variants/reorder', [PosController::class, 'reorderVariants'])->name('pos.variants.reorder');
     Route::patch('/pos/variants/{variant}', [PosController::class, 'updateVariant'])->name('pos.variants.update');
     Route::delete('/pos/variants/{variant}', [PosController::class, 'destroyVariant'])->name('pos.variants.destroy');
-    Route::get('/categorias', [\App\Http\Controllers\CategoriesController::class, 'index'])->name('categories.index');
-    Route::post('/categorias', [\App\Http\Controllers\CategoriesController::class, 'store'])->name('categories.store');
-    Route::patch('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'update'])->name('categories.update');
-    Route::delete('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'destroy'])->name('categories.destroy');
+    // Lo que ve el público (menús, home, páginas y categorías del sitio): solo administradores.
+    Route::middleware('can:manage-site')->group(function () {
+        Route::get('/sitio-web', [SiteAdminController::class, 'index'])->name('site.index');
+        Route::put('/sitio-web/menu', [SiteAdminController::class, 'menu'])->name('site.menu');
+        Route::put('/sitio-web/home', [SiteAdminController::class, 'home'])->name('site.home');
+        Route::put('/sitio-web/ajustes', [SiteAdminController::class, 'settings'])->name('site.settings');
+        Route::post('/sitio-web/imagenes', [SiteAdminController::class, 'image'])->middleware('throttle:30,1')->name('site.image');
+        Route::post('/sitio-web/paginas', [SiteAdminController::class, 'storePage'])->name('site.pages.store');
+        Route::patch('/sitio-web/paginas/{page}', [SiteAdminController::class, 'updatePage'])->name('site.pages.update');
+        Route::delete('/sitio-web/paginas/{page}', [SiteAdminController::class, 'destroyPage'])->name('site.pages.destroy');
+
+        Route::get('/categorias', [\App\Http\Controllers\CategoriesController::class, 'index'])->name('categories.index');
+        Route::post('/categorias', [\App\Http\Controllers\CategoriesController::class, 'store'])->name('categories.store');
+        Route::patch('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'update'])->name('categories.update');
+        Route::delete('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'destroy'])->name('categories.destroy');
+        Route::get('/categorias/{category}/productos', [\App\Http\Controllers\CategoriesController::class, 'products'])->name('categories.products');
+        Route::put('/categorias/{category}/productos', [\App\Http\Controllers\CategoriesController::class, 'sortProducts'])->name('categories.products.sort');
+    });
     Route::get('/catalogo', [CatalogController::class, 'index'])->name('catalog.index');
     Route::post('/catalogo/products', [CatalogController::class, 'store'])->name('catalog.products.store');
     Route::patch('/catalogo/products/{product}', [CatalogController::class, 'update'])->name('catalog.products.update');

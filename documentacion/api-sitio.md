@@ -102,18 +102,76 @@ Ficha completa. Además de los campos del listado:
 
 ### `GET /categories` y `GET /categories/{slug}`
 
-Categorías **activas**, para el menú y las páginas de categoría. Orden: el definido en el sistema. `product_count` cuenta solo productos visibles en el sitio (así puedes ocultar las vacías).
+Cada categoría es una **página de catálogo** propia. La lista trae solo las categorías **activas con al menos un producto visible** (la principal cuenta además los de sus subcategorías), en el orden del menú. `GET /categories/{slug}` responde `404` si la categoría está oculta o no existe (una activa pero vacía sí responde).
 
 ```json
 { "data": [{
-  "slug": "bodys", "name": "BODYS", "description": "Bodys de algodón para bebé",
-  "parent": { "slug": "ropa", "name": "Ropa" },
-  "product_count": 17,
-  "seo": { "title": "Bodys para bebé", "description": "…", "canonical_path": "/categoria/bodys", "canonical_url": "https://…/categoria/bodys" }
+  "slug": "bodys", "name": "BODYS", "title": "Bodys para bebé",
+  "description": "Texto plano de la introducción",
+  "description_html": "<p>Introducción <strong>saneada</strong></p>",
+  "image": { "url": "https://…/storage/site/….jpg", "alt": "Bodys" },
+  "parent_slug": "ropa",
+  "product_count": 17, "sort_order": 1,
+  "seo": { "title": "Bodys para bebé", "description": "…", "canonical_path": "/categoria/bodys", "canonical_url": "https://…/categoria/bodys" },
+  "parent": { "slug": "ropa", "name": "Ropa" }
 }] }
 ```
 
-El detalle agrega `children` (subcategorías activas). Una categoría oculta o inexistente responde `404`. Para listar sus productos usa `GET /products?category={slug}`.
+- `title` = título de la página (cae al nombre). `image` es `null` si no hay banner. `description_html` solo lleva `h2 h3 h4 p ul ol li strong b em i br` (sin atributos).
+- `parent` (con nombre) se mantiene por compatibilidad; para código nuevo basta `parent_slug`.
+- El detalle agrega `children` (subcategorías activas).
+- `GET /products?category={slug}` incluye los productos de las subcategorías cuando la categoría es principal.
+- **`sort=featured`** (nuevo en `/products`): primero los productos **destacados**, luego el **orden manual** de la categoría (los sin orden al final) y por último las novedades. Con `category` rige el orden de esa categoría; sin ella, basta estar destacado en cualquiera. Se administra en el sistema (Categorías → *Orden y destacados*). El orden por defecto (`newest`) no cambia.
+
+### `GET /menu`
+
+```json
+{ "data": {
+  "header": [
+    { "label": "Inicio", "href": "/", "children": [] },
+    { "label": "Bebés", "href": "/categoria/bebes", "children": [{ "label": "Bodys", "href": "/categoria/bodys" }] }
+  ],
+  "footer": [{ "label": "Información", "children": [{ "label": "Cambios y devoluciones", "href": "/paginas/cambios" }] }]
+} }
+```
+
+- El sistema **resuelve el `href`**: inicio `/`, categoría `/categoria/{slug}`, género `/catalogo?gender=niña`, edad `/catalogo?age_group=bebe`, catálogo `/catalogo`, promos `/promos`, página `/paginas/{slug}` (rutas configurables con `SITE_CATEGORY_PATH` / `SITE_PAGE_PATH`) o enlace libre. Un `href` es siempre una ruta relativa (no `//`) o `http(s)://`; se valida al guardar y se vuelve a comprobar al entregar.
+- Se omiten los ítems ocultos, los que apuntan a una categoría oculta o a una página inactiva, y las columnas del footer sin enlaces. Máximo 2 niveles en el header; el footer son columnas (`label` = título, `children` = enlaces).
+- **`404`** mientras nunca se haya guardado un menú: el sitio usa el suyo por defecto.
+
+### `GET /home`
+
+Solo trae los bloques que se personalizaron (el sitio completa el resto con sus valores por defecto); sin nada configurado responde `{ "data": {} }`.
+
+```json
+{ "data": {
+  "site": { "announcement": "…", "footer_about": "…", "whatsapp": "56928760819", "whatsapp_label": "+56 9 2876 0819", "footer_note": "…" },
+  "hero": { "eyebrow": "…", "title": "…", "title_accent": "…", "text": "…", "image": "https://…",
+            "primary_cta": { "label": "…", "href": "/categoria/bebes" }, "secondary_cta": { "label": "…", "href": "https://wa.me/…" } },
+  "categories": { "eyebrow": "…", "title": "…", "items": [{ "label": "Bebés", "tagline": "…", "image": "https://…", "href": "/categoria/bebes" }] },
+  "sections": [
+    { "eyebrow": "Recién llegados", "title": "Novedades", "limit": 8, "source": { "type": "latest" }, "cta": { "label": "Ver catálogo", "href": "/catalogo" } },
+    { "eyebrow": "Lo más lindo", "title": "Bodys", "limit": 4, "source": { "type": "category", "value": "bodys" } }
+  ],
+  "benefits": [{ "icon": "🚚", "title": "Envíos a todo Chile", "text": "…" }]
+} }
+```
+
+- Los textos son texto plano (sin HTML). Las claves vacías no se envían (p. ej. `hero.image` sin imagen). Las imágenes salen con URL absoluta.
+- `sections[].source.type`: `latest` · `category` (slug) · `gender` · `age_group`. `limit` de 1 a 24. **`cta` solo existe si la sección tiene botón** (etiqueta no vacía); su `href` se resuelve como en los menús. Un array vacío (`sections`, `categories.items`, `benefits`) significa «ocultar el bloque».
+- Las tarjetas de categorías omiten las categorías que ya no están activas; sin imagen propia usan el banner de la categoría.
+
+### `GET /pages` y `GET /pages/{slug}`
+
+Páginas de contenido **activas** (cambios y devoluciones, términos, envíos…). Destino de ítems de menú y botones.
+
+```json
+{ "data": { "slug": "cambios", "title": "Cambios y devoluciones", "body_html": "<h2>Plazo</h2><p>…</p>",
+            "seo": { "title": "…", "description": "…", "canonical_path": "/paginas/cambios", "canonical_url": "https://…" },
+            "updated_at": "2026-12-02T10:00:00-03:00" } }
+```
+
+`body_html` solo lleva `h2 h3 h4 p ul ol li strong b em i br` (se limpia al guardar y otra vez al entregar). Una página inactiva o inexistente responde `404`.
 
 ### `GET /facets`
 
@@ -134,10 +192,12 @@ Valores disponibles para armar filtros (solo de productos visibles y variantes c
 
 ### `GET /sitemap`
 
-Para generar `sitemap.xml` sin paginar todo el catálogo:
+Para generar `sitemap.xml` sin paginar todo el catálogo. `data` sigue siendo la lista de **productos**; las categorías y las páginas van en claves aparte (así el sitio actual no se rompe):
 
 ```json
-{ "data": [{ "slug": "…", "canonical_path": "/producto/…", "updated_at": "2026-11-26T15:04:05-03:00" }] }
+{ "data": [{ "slug": "…", "canonical_path": "/producto/…", "updated_at": "2026-11-26T15:04:05-03:00" }],
+  "categories": [{ "slug": "bodys", "canonical_path": "/categoria/bodys", "updated_at": "…" }],
+  "pages": [{ "slug": "cambios", "canonical_path": "/paginas/cambios", "updated_at": "…" }] }
 ```
 
 ## Caché
@@ -178,3 +238,8 @@ SITE_REVALIDATE_SECRET=
 - Precio y stock cambian: mostrar siempre lo que entrega la API y no copiarlos a otro lado.
 - Las fotos se sirven desde el dominio del sistema (`/storage/catalog/...`); si se agrega un CDN, reescribir las URL en el sitio.
 - Versionado: los cambios que rompan este contrato saldrán como `/api/v2`; en `v1` solo se agregan campos.
+
+
+### Avisos de «Sitio web»
+
+Al guardar menús, home, ajustes, una categoría (datos, orden o destacados) o una página, el sistema hace el mismo `POST` (con `X-Revalidate-Secret`) con `{ "event": "menu.updated" | "home.updated" | "category.updated" | "page.updated", "path": "/" | "/categoria/{slug}" | "/paginas/{slug}" }`. Los ajustes del sitio avisan con `home.updated`. Si el aviso falla, el guardado igual se completa y la pantalla muestra una advertencia.
