@@ -48,6 +48,11 @@ class Product extends Model
         return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function categories()
+    {
+        return $this->belongsToMany(Category::class)->orderBy('categories.sort_order')->orderBy('categories.name');
+    }
+
     public function listings()
     {
         return $this->hasMany(ChannelListing::class);

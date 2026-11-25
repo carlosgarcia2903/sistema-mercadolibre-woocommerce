@@ -35,6 +35,7 @@ Listado paginado de productos.
 | `q` | texto; busca en nombre y marca |
 | `gender` | `niña`, `niño`, `unisex` |
 | `age_group` | `recien_nacido`, `bebe`, `ninos` |
+| `category` | slug de categoría (ver `/facets`), p. ej. `bodys-manga-corta` |
 | `size`, `color` | valor exacto (ver `/facets`); solo cuenta variantes con stock |
 | `min_price`, `max_price` | CLP enteros; sobre variantes con stock |
 | `sort` | `newest` (por defecto), `name`, `price_asc`, `price_desc` |
@@ -50,6 +51,7 @@ Un parámetro inválido responde `422`.
       "brand": "GYC",
       "gender": "unisex",
       "age_group": "bebe",
+      "categories": [{ "slug": "bodys", "name": "BODYS" }],
       "price_from": 9990,
       "price_to": 11990,
       "in_stock": true,
@@ -98,6 +100,21 @@ Ficha completa. Además de los campos del listado:
 - `seo.json_ld` es un `schema.org/Product` válido (`Offer` si hay un precio, `AggregateOffer` si hay varios), listo para `<script type="application/ld+json">`. `canonical_url` y la URL del JSON-LD solo existen si `SITE_PUBLIC_URL` está configurada.
 - `seo.title` / `seo.description` caen al nombre y a un extracto si el producto no los tiene.
 
+### `GET /categories` y `GET /categories/{slug}`
+
+Categorías **activas**, para el menú y las páginas de categoría. Orden: el definido en el sistema. `product_count` cuenta solo productos visibles en el sitio (así puedes ocultar las vacías).
+
+```json
+{ "data": [{
+  "slug": "bodys", "name": "BODYS", "description": "Bodys de algodón para bebé",
+  "parent": { "slug": "ropa", "name": "Ropa" },
+  "product_count": 17,
+  "seo": { "title": "Bodys para bebé", "description": "…", "canonical_path": "/categoria/bodys", "canonical_url": "https://…/categoria/bodys" }
+}] }
+```
+
+El detalle agrega `children` (subcategorías activas). Una categoría oculta o inexistente responde `404`. Para listar sus productos usa `GET /products?category={slug}`.
+
 ### `GET /facets`
 
 Valores disponibles para armar filtros (solo de productos visibles y variantes con stock):
@@ -106,13 +123,14 @@ Valores disponibles para armar filtros (solo de productos visibles y variantes c
 { "data": {
   "genders": [{ "value": "niña", "label": "Niña" }],
   "age_groups": [{ "value": "bebe", "label": "Bebé" }],
+  "categories": [{ "value": "bodys", "label": "BODYS" }],
   "sizes": ["0-3 meses", "3-6 meses"],
   "colors": ["Blanco", "Rosado"],
   "price": { "min": 7990, "max": 15990 }
 } }
 ```
 
-> Todavía no hay categorías en el catálogo maestro; cuando existan se sumarán aquí y como filtro de `/products`.
+> Las categorías vienen de WooCommerce (`php artisan catalog:import-woocommerce`) o de las que se asignen después; un producto puede tener varias.
 
 ### `GET /sitemap`
 
@@ -143,6 +161,7 @@ El sitio debe comprobar el secreto y renovar esa página (por ejemplo `revalidat
 ## Variables de entorno
 
 ```env
+SITE_ASSETS_URL=              # opcional: de dónde salen las fotos (p. ej. http://localhost:8010 en desarrollo o un CDN); por defecto APP_URL
 SITE_API_TOKEN=               # clave que usa el sitio (genera una larga y aleatoria: openssl rand -hex 32)
 SITE_PUBLIC_URL=https://gycconfecciones.cl
 SITE_PRODUCT_PATH=/producto/{slug}

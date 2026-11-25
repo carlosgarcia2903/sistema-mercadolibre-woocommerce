@@ -217,9 +217,16 @@ class StockControllerTest extends StockTestCase
         // El conteo viejo (products.stock) ya no cuenta.
         Product::create(['name' => 'Viejo', 'source' => 'woocommerce', 'price' => 0, 'stock' => 1]);
 
+        // Un producto en borrador (p. ej. recién importado de WooCommerce, con stock 0) no debe disparar la alerta.
+        $draft = $this->variant(0, 'S', 'Rojo', 'D', 'Importado');
+        $draft->product->update(['status' => 'draft']);
+
         // El Dashboard usa SQL de MySQL (GREATEST) y no corre sobre SQLite: se prueba la misma consulta que usa
         // y se vigila que la ruta siga apoyándose en ella.
-        $this->assertSame(2, \App\Http\Controllers\StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count());
-        $this->assertStringContainsString("StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count()", file_get_contents(base_path('routes/web.php')));
+        $count = fn () => \App\Http\Controllers\StockController::variantsQuery()
+            ->whereHas('product', fn ($p) => $p->where('status', 'active'))
+            ->where('stock', '<=', config('stock.low_threshold'))->count();
+        $this->assertSame(2, $count());
+        $this->assertStringContainsString("->whereHas('product', fn (\$p) => \$p->where('status', 'active'))->where('stock', '<=', config('stock.low_threshold'))->count()", file_get_contents(base_path('routes/web.php')));
     }
 }

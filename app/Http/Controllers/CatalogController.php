@@ -27,7 +27,7 @@ class CatalogController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('brand', 'like', "%{$search}%")
                 ->orWhere('sku', 'like', "%{$search}%")))
-            ->with(['images', 'variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
+            ->with(['images', 'categories', 'variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
             ->orderBy('name')
             ->get()
             ->map(fn ($p) => $this->serialize($p));
@@ -76,13 +76,73 @@ class CatalogController extends Controller
             'seo_description' => ['nullable', 'string', 'max:320'],
             'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('products', 'slug')->ignore($product->id)],
             'sku' => ['nullable', 'string', 'max:100'],
+            'description_html' => ['nullable', 'string', 'max:100000'],
+            'focus_keyword' => ['nullable', 'string', 'max:120'],
+            'bullets' => ['nullable', 'array', 'max:12'],
+            'bullets.*' => ['nullable', 'string', 'max:200'],
+            'faq' => ['nullable', 'array', 'max:12'],
+            'faq.*.question' => ['nullable', 'string', 'max:300'],
+            'faq.*.answer' => ['nullable', 'string', 'max:2000'],
+            'categories' => ['nullable', 'array', 'max:12'],
+            'categories.*.name' => ['required', 'string', 'max:80'],
+            'categories.*.slug' => ['nullable', 'string', 'max:120'],
         ]);
 
         $data['slug'] = ($data['slug'] ?? null) ?: $this->uniqueSlug($data['name'], $product->id);
 
-        $product->update($data);
+        $product->update(array_merge(
+            \Illuminate\Support\Arr::except($data, ['description_html', 'focus_keyword', 'bullets', 'faq', 'categories']),
+            ['attributes' => $this->mergedAttributes($product, $request)],
+        ));
+
+        if ($request->has('categories')) {
+            // Si el nombre ya existe se reutiliza; si no, se crea la categoría (se afina luego en Categorías).
+            $product->categories()->sync(collect($request->input('categories') ?? [])
+                ->map(fn ($c) => \App\Models\Category::resolve($c['name'], $c['slug'] ?? null)->id)->unique()->all());
+        }
 
         return back()->with('success', 'Producto actualizado.');
+    }
+
+    /** Activar / desactivar / archivar sin pasar por el formulario completo. */
+    public function status(Request $request, Product $product)
+    {
+        $this->ensureCatalog($product);
+
+        $data = $request->validate(['status' => ['required', Rule::in(array_keys(config('catalog.statuses')))]]);
+        $product->update($data);
+
+        return back()->with('success', match ($data['status']) {
+            'active' => 'Producto activado: ya puede verse en el sitio.',
+            'draft' => 'Producto desactivado (borrador): deja de verse en el sitio.',
+            default => 'Producto archivado.',
+        });
+    }
+
+    /** El contenido propio del sitio vive en `attributes`; solo se toca lo que llegó en la petición. */
+    protected function mergedAttributes(Product $product, Request $request): array
+    {
+        $attrs = (array) $product->attributes;
+
+        $site = (array) ($attrs['site'] ?? []);
+        if ($request->has('description_html')) {
+            $html = \App\Support\HtmlSanitizer::clean($request->input('description_html'));
+            $site['description_html'] = trim(strip_tags($html)) === '' ? null : $html;
+        }
+        if ($request->has('focus_keyword')) {
+            $site['focus_keyword'] = trim((string) $request->input('focus_keyword')) ?: null;
+        }
+        if ($request->has('bullets')) {
+            $site['bullets'] = collect($request->input('bullets') ?? [])->map(fn ($b) => trim((string) $b))->filter()->values()->all();
+        }
+        if ($request->has('faq')) {
+            $site['faq'] = collect($request->input('faq') ?? [])
+                ->map(fn ($f) => ['question' => trim((string) ($f['question'] ?? '')), 'answer' => trim((string) ($f['answer'] ?? ''))])
+                ->filter(fn ($f) => $f['question'] !== '' && $f['answer'] !== '')->values()->all();
+        }
+        $attrs['site'] = array_filter($site, fn ($v) => $v !== null && $v !== [] && $v !== '');
+
+        return $attrs;
     }
 
     public function destroy(Product $product)
@@ -228,37 +288,6 @@ class CatalogController extends Controller
 
     protected function serialize(Product $p): array
     {
-        return [
-            'id' => $p->id,
-            'name' => $p->name,
-            'brand' => $p->brand,
-            'material' => $p->material,
-            'gender' => $p->gender,
-            'age_group' => $p->age_group,
-            'status' => $p->status,
-            'description' => $p->description,
-            'seo_title' => $p->seo_title,
-            'seo_description' => $p->seo_description,
-            'slug' => $p->slug,
-            'sku' => $p->sku,
-            'stock' => (int) $p->variants->sum('stock'),
-            'cover_url' => $p->images->first()?->url(),
-            'images' => $p->images->map(fn ($i) => [
-                'id' => $i->id,
-                'url' => $i->url(),
-                'alt_text' => $i->alt_text,
-                'width' => $i->width,
-                'height' => $i->height,
-            ])->values(),
-            'variants' => $p->variants->map(fn ($v) => [
-                'id' => $v->id,
-                'size' => $v->size,
-                'color' => $v->color,
-                'sku' => $v->sku,
-                'ean' => $v->ean,
-                'sale_price' => (float) $v->sale_price,
-                'stock' => (int) $v->stock,
-            ])->values(),
-        ];
+        return \App\Support\CatalogPresenter::product($p);
     }
 }

@@ -47,6 +47,7 @@ class SiteCatalog
             'brand' => $p->brand,
             'gender' => $p->gender,
             'age_group' => $p->age_group,
+            'categories' => $this->categories($p),
             'price_from' => $prices ? min($prices) : null,
             'price_to' => $prices ? max($prices) : null,
             'in_stock' => $p->variants->contains(fn ($v) => $v->stock > 0),
@@ -112,13 +113,42 @@ class SiteCatalog
             '@type' => 'Product',
             'name' => $p->name,
             'description' => $p->seo_description ?: Str::limit(trim((string) $p->description), 160),
-            'image' => $p->images->map(fn ($i) => $i->url())->values()->all() ?: null,
+            'image' => $p->images->map(fn ($i) => $this->imageUrl($i))->values()->all() ?: null,
             'brand' => $p->brand ? ['@type' => 'Brand', 'name' => $p->brand] : null,
             'material' => $p->material,
             'sku' => $variants->count() === 1 ? $variants->first()->sku : null,
             'url' => $this->canonicalUrl($p),
             'offers' => $offers,
         ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Categoría tal como la ve el sitio (menú y página de categoría), con su SEO y su padre. */
+    public function category(\App\Models\Category $c, int $productCount): array
+    {
+        $path = str_replace('{slug}', $c->slug, config('site.category_path'));
+        $base = config('site.public_url');
+
+        return [
+            'slug' => $c->slug,
+            'name' => $c->name,
+            'description' => $c->description,
+            'parent' => $c->parent && $c->parent->is_active ? ['slug' => $c->parent->slug, 'name' => $c->parent->name] : null,
+            'product_count' => $productCount,
+            'seo' => [
+                'title' => $c->seo_title ?: $c->name,
+                'description' => $c->seo_description ?: ($c->description ? Str::limit(trim(strip_tags($c->description)), 160) : null),
+                'canonical_path' => $path,
+                'canonical_url' => $base ? $base . $path : null,
+            ],
+        ];
+    }
+
+    /** @return array<int, array{slug: string, name: string}> */
+    public function categories(Product $p): array
+    {
+        return $p->categories->where('is_active', true)
+            ->map(fn ($c) => ['slug' => $c->slug, 'name' => $c->name])
+            ->values()->all();
     }
 
     /** @return int[] precios de las variantes con stock (o de todas si ninguna tiene) */
@@ -130,10 +160,18 @@ class SiteCatalog
         return $pool->map(fn ($v) => (int) round($v->sale_price))->values()->all();
     }
 
+    /** Dirección pública de la foto. `SITE_ASSETS_URL` la fija aparte de APP_URL (útil en local o con un CDN). */
+    public function imageUrl($image): string
+    {
+        $base = config('site.assets_url');
+
+        return $base ? $base . '/storage/' . ltrim($image->path, '/') : $image->url();
+    }
+
     protected function image(Product $p, $image): array
     {
         return [
-            'url' => $image->url(),
+            'url' => $this->imageUrl($image),
             'alt' => $image->alt_text ?: $p->name,
             'width' => $image->width,
             'height' => $image->height,

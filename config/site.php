@@ -9,6 +9,7 @@ return [
     // Dirección pública del sitio (para canonicals y datos estructurados) y ruta de la ficha.
     'public_url' => rtrim((string) env('SITE_PUBLIC_URL', ''), '/'),
     'product_path' => env('SITE_PRODUCT_PATH', '/producto/{slug}'),
+    'category_path' => env('SITE_CATEGORY_PATH', '/categoria/{slug}'),
 
     // El sitio solo ve productos con al menos una variante con stock.
     'hide_out_of_stock' => (bool) env('SITE_HIDE_OUT_OF_STOCK', true),
@@ -17,6 +18,10 @@ return [
     // caché): se hace POST a esta URL con el header X-Revalidate-Secret.
     'revalidate_url' => env('SITE_REVALIDATE_URL'),
     'revalidate_secret' => env('SITE_REVALIDATE_SECRET'),
+
+    // Desde dónde se sirven las fotos (por defecto, APP_URL). Sirve cuando el sitio ve el sistema por otra
+    // dirección (p. ej. http://localhost:8010 en desarrollo) o si las fotos van detrás de un CDN.
+    'assets_url' => rtrim((string) env('SITE_ASSETS_URL', ''), '/'),
 
     'per_page' => 24,
     'max_per_page' => 50,

@@ -23,10 +23,10 @@ export function PendingBadge({ count, className = '' }) {
 
 // Menú "Órdenes" con un submenú por marketplace. Apunta a /orders?tab=<plataforma>,
 // los mismos tabs que ya existen dentro de la página de Órdenes.
-export default function OrdersMenu({ onNavigate, mobile = false }) {
+export default function OrdersMenu({ onNavigate, mobile = false, label = 'Órdenes', routeName = 'orders.index', badges = true }) {
     const { url, props } = usePage();
-    const pending = props.pendingOrders ?? { total: 0, byPlatform: {} };
-    const onOrders = route().current('orders.index');
+    const pending = badges ? (props.pendingOrders ?? { total: 0, byPlatform: {} }) : { total: 0, byPlatform: {} };
+    const onOrders = route().current(routeName);
     const currentTab = onOrders
         ? new URLSearchParams(url.split('?')[1] || '').get('tab') || 'woocommerce'
         : null;
@@ -53,17 +53,17 @@ export default function OrdersMenu({ onNavigate, mobile = false }) {
         <div>
             <div className="flex items-center">
                 <Link
-                    href={route('orders.index', { tab: currentTab || 'woocommerce' })}
+                    href={route(routeName, { tab: currentTab || 'woocommerce' })}
                     onClick={onNavigate}
                     className={parentClass}
                 >
-                    Órdenes
+                    {label}
                     <PendingBadge count={pending.total} className="ml-2" />
                 </Link>
                 <button
                     type="button"
                     onClick={() => setOpen((v) => !v)}
-                    aria-label={open ? 'Ocultar submenú de órdenes' : 'Mostrar submenú de órdenes'}
+                    aria-label={open ? `Ocultar submenú de ${label}` : `Mostrar submenú de ${label}`}
                     aria-expanded={open}
                     className="ml-1 rounded-lg p-2 text-[#8486a7] hover:bg-[#f3f1fa] hover:text-[#3d4756] dark:text-gray-400 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
@@ -96,7 +96,7 @@ export default function OrdersMenu({ onNavigate, mobile = false }) {
                                 return (
                                     <Link
                                         key={m.key}
-                                        href={route('orders.index', { tab: m.key })}
+                                        href={route(routeName, { tab: m.key })}
                                         onClick={onNavigate}
                                         className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                                             active

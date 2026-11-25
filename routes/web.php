@@ -72,7 +72,7 @@ Route::get('/dashboard', function () {
             'orders_week' => \App\Models\Order::counted()->where('ordered_at', '>=', $week)->count(),
             'sales_today' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $today)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
             'sales_week' => (float) \App\Models\Order::counted()->where('ordered_at', '>=', $week)->sum(\Illuminate\Support\Facades\DB::raw(\App\Models\Order::EFFECTIVE_TOTAL_SQL)),
-            'low_stock' => \App\Http\Controllers\StockController::variantsQuery()->where('stock', '<=', config('stock.low_threshold'))->count()
+            'low_stock' => \App\Http\Controllers\StockController::variantsQuery()->whereHas('product', fn ($p) => $p->where('status', 'active'))->where('stock', '<=', config('stock.low_threshold'))->count()
                 + \App\Models\Product::where('source', '!=', 'catalogo')->whereNotNull('stock')->where('stock', '<=', 5)->count(),
         ],
         'chart' => $chart,
@@ -116,9 +116,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/products/{product}/variants/reorder', [PosController::class, 'reorderVariants'])->name('pos.variants.reorder');
     Route::patch('/pos/variants/{variant}', [PosController::class, 'updateVariant'])->name('pos.variants.update');
     Route::delete('/pos/variants/{variant}', [PosController::class, 'destroyVariant'])->name('pos.variants.destroy');
+    Route::get('/categorias', [\App\Http\Controllers\CategoriesController::class, 'index'])->name('categories.index');
+    Route::post('/categorias', [\App\Http\Controllers\CategoriesController::class, 'store'])->name('categories.store');
+    Route::patch('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'update'])->name('categories.update');
+    Route::delete('/categorias/{category}', [\App\Http\Controllers\CategoriesController::class, 'destroy'])->name('categories.destroy');
     Route::get('/catalogo', [CatalogController::class, 'index'])->name('catalog.index');
     Route::post('/catalogo/products', [CatalogController::class, 'store'])->name('catalog.products.store');
     Route::patch('/catalogo/products/{product}', [CatalogController::class, 'update'])->name('catalog.products.update');
+    Route::patch('/catalogo/products/{product}/status', [CatalogController::class, 'status'])->name('catalog.products.status');
     Route::delete('/catalogo/products/{product}', [CatalogController::class, 'destroy'])->name('catalog.products.destroy');
     Route::post('/catalogo/products/{product}/images', [CatalogController::class, 'storeImages'])->name('catalog.images.store');
     Route::post('/catalogo/products/{product}/images/reorder', [CatalogController::class, 'reorderImages'])->name('catalog.images.reorder');

@@ -142,6 +142,10 @@ class SiteApiTest extends TestCase
         $this->assertTrue($item['in_stock']);
         $this->assertSame('Body blanco', $item['image']['alt']);
         $this->assertStringContainsString('/catalog/', $item['image']['url']);
+
+        config(['site.assets_url' => 'http://localhost:8010']);                                  // la dirección de las fotos se puede fijar aparte
+        $other = $this->getJson('/api/v1/products', $this->auth())->json('data.0');
+        $this->assertStringStartsWith('http://localhost:8010/storage/catalog/', $other['image']['url']);
         $this->assertSame(['page' => 1, 'per_page' => 24, 'total' => 1, 'last_page' => 1], $this->getJson('/api/v1/products', $this->auth())->json('meta'));
     }
 
