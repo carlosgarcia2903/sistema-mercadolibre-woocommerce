@@ -92,6 +92,10 @@ class DraftPublisher
                     'last_payload' => $payload,
                     'last_error' => $result->warnings ? implode(' · ', array_column($result->warnings, 'message')) : null,
                     'published_at' => now(),
+                    // Precio propio solo si el dueño lo fijó; si no, esta publicación sigue al precio del sitio.
+                    'price' => $this->ownPrice($draft, $product, $variantId),
+                    'synced_price' => $payload['price'],
+                    'price_synced_at' => now(),
                 ]);
                 $published++;
                 continue;
@@ -142,6 +146,16 @@ class DraftPublisher
             'summary' => ($wasLive ? 'Ficha del sitio actualizada: ' : 'Publicado en el sitio: ') . $where . '.'
                 . ($result->warnings ? "\nAvisos:\n- " . implode("\n- ", array_column($result->warnings, 'message')) : ''),
         ];
+    }
+
+    protected function ownPrice(ListingDraft $draft, Product $product, int $variantId): ?int
+    {
+        $variant = $product->variants->firstWhere('id', $variantId);
+        $draftVariant = $variant ? \App\Support\ChannelPrices::find($draft->payload['product']['variants'] ?? [], $variant->size, $variant->color) : null;
+
+        return $draftVariant && \App\Support\ChannelPrices::hasOwn($draftVariant, 'mercadolibre')
+            ? \App\Support\ChannelPrices::price($draftVariant, 'mercadolibre')
+            : null;
     }
 
     protected function assertApproved(ListingDraft $draft): void

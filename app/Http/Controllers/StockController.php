@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\ProductVariant;
 use App\Models\StockLink;
 use App\Models\StockMovement;
+use App\Models\ChannelListing;
+use App\Services\Stock\PricePusher;
 use App\Services\Stock\StockLinker;
 use App\Services\Stock\StockPusher;
 use App\Services\Stock\StockReconciler;
@@ -21,6 +23,7 @@ class StockController extends Controller
         protected StockLinker $linker,
         protected StockPusher $pusher,
         protected StockReconciler $reconciler,
+        protected PricePusher $prices,
     ) {
     }
 
@@ -59,6 +62,8 @@ class StockController extends Controller
                 'color' => $v->color !== '' ? $v->color : null,
                 'sku' => $v->sku,
                 'stock' => (int) $v->stock,
+                'sale_price' => (int) round($v->sale_price),
+                'cost_price' => $v->cost_price !== null ? (int) round($v->cost_price) : null,
                 'available' => $this->stock->available($v),
                 'low' => $v->stock <= $threshold,
                 'listings' => $v->listings->where('platform', '!=', 'site')->map(fn ($l) => [
@@ -72,6 +77,12 @@ class StockController extends Controller
                     'error' => $l->stock_error,
                     'reported_stock' => $l->reported_stock,
                     'reported_at' => $l->reported_at?->toIso8601String(),
+                    'price' => $l->price,
+                    'desired_price' => $this->prices->desired($l->setRelation('variant', $v)),
+                    'synced_price' => $l->synced_price,
+                    'price_synced_at' => $l->price_synced_at?->toIso8601String(),
+                    'price_error' => $l->price_error,
+                    'price_held' => $l->price_held,
                 ])->values(),
             ]),
             'summary' => [
@@ -80,6 +91,8 @@ class StockController extends Controller
                 'out' => self::variantsQuery()->where('stock', '<=', 0)->count(),
                 'unlinked' => count($unlinked),
                 'pending_push' => $this->pusher->pending()->count(),
+                'pending_prices' => $this->prices->pending()->count(),
+                'held_prices' => ChannelListing::where('price_held', true)->count(),
                 'threshold' => $threshold,
                 'buffer' => (int) config('stock.safety_buffer'),
             ],
@@ -109,6 +122,65 @@ class StockController extends Controller
         }
 
         return back()->with('success', $movement ? "Stock actualizado: {$variant->fresh()->stock} unidades." : 'El stock ya tenía ese valor.');
+    }
+
+    /**
+     * Cambia los precios de una variante: `site` es el precio del sitio (catálogo) y `channels.{plataforma}` el
+     * propio de cada plataforma (vacío = igual al sitio). Los envía a los canales la próxima pasada de price:push.
+     */
+    public function prices(Request $request, ProductVariant $variant)
+    {
+        $this->ensureCatalog($variant);
+
+        $data = $request->validate([
+            'site' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+            'channels' => ['nullable', 'array'],
+            'channels.mercadolibre' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+            'channels.falabella' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+        ]);
+
+        if (!empty($data['site'])) {
+            $variant->update(['sale_price' => $data['site']]);
+        }
+
+        foreach (['mercadolibre', 'falabella'] as $platform) {
+            if (!array_key_exists($platform, $data['channels'] ?? [])) {
+                continue;
+            }
+            // Un cambio nuevo necesita su propia confirmación si es grande.
+            ChannelListing::where(['variant_id' => $variant->id, 'platform' => $platform])->update([
+                'price' => $data['channels'][$platform], 'price_error' => null, 'price_held' => false, 'price_confirmed' => false,
+            ]);
+        }
+        // Si cambió el precio del sitio, las publicaciones que lo siguen también cambian: se reevalúan.
+        if (!empty($data['site'])) {
+            ChannelListing::where('variant_id', $variant->id)->whereNull('price')->update(['price_error' => null, 'price_held' => false, 'price_confirmed' => false]);
+        }
+
+        return back()->with('success', 'Precios guardados: se enviarán a las plataformas en los próximos minutos.');
+    }
+
+    /** Autoriza un cambio de precio grande que quedó retenido. */
+    public function confirmPrice(ChannelListing $listing)
+    {
+        abort_unless($listing->price_held, 422, 'Ese precio no está esperando confirmación.');
+
+        $listing->update(['price_confirmed' => true, 'price_held' => false]);
+        $this->prices->run(null, false, collect([$listing->load('variant')]));
+        $listing->refresh();
+
+        return back()->with('success', $listing->price_error ? 'No se pudo enviar: ' . $listing->price_error : 'Precio confirmado y enviado.');
+    }
+
+    public function pushPrices()
+    {
+        $r = $this->prices->run((int) config('price.manual_push_limit'));
+
+        return back()->with('success', sprintf(
+            'Precios enviados: Mercado Libre %d (%d con error, %d retenidos) · Falabella %d (%d con error, %d retenidos).',
+            $r['mercadolibre']['pushed'], $r['mercadolibre']['failed'], $r['mercadolibre']['held'],
+            $r['falabella']['pushed'], $r['falabella']['failed'], $r['falabella']['held']
+        ));
     }
 
     public function movements(ProductVariant $variant): JsonResponse

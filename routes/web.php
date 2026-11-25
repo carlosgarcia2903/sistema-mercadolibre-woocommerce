@@ -130,6 +130,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
     Route::post('/stock/push', [StockController::class, 'push'])->middleware('throttle:10,1')->name('stock.push');
+    Route::post('/stock/prices/push', [StockController::class, 'pushPrices'])->middleware('throttle:10,1')->name('stock.prices.push');
+    Route::patch('/stock/variants/{variant}/prices', [StockController::class, 'prices'])->name('stock.prices');
+    Route::post('/stock/listings/{listing}/price/confirm', [StockController::class, 'confirmPrice'])->name('stock.prices.confirm');
     Route::post('/stock/links', [StockController::class, 'link'])->name('stock.links.store');
     Route::post('/stock/links/auto', [StockController::class, 'autoLink'])->name('stock.links.auto');
     Route::post('/stock/variants/{variant}/adjust', [StockController::class, 'adjust'])->name('stock.adjust');

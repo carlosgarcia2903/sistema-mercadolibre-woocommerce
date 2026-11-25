@@ -859,6 +859,35 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_11_29_120000_add_enabled_channels_to_listing_drafts_table' AS migration, 16 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- 2026-11-30: precio por publicación y su sincronización con los canales
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'price');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `price` INT UNSIGNED NULL AFTER `reported_at`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'synced_price');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `synced_price` INT UNSIGNED NULL AFTER `price`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'price_synced_at');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `price_synced_at` TIMESTAMP NULL AFTER `synced_price`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'price_error');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `price_error` TEXT NULL AFTER `price_synced_at`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'price_held');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `price_held` TINYINT(1) NOT NULL DEFAULT 0 AFTER `price_error`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'channel_listings' AND COLUMN_NAME = 'price_confirmed');
+SET @q := IF(@c = 0, 'ALTER TABLE `channel_listings` ADD COLUMN `price_confirmed` TINYINT(1) NOT NULL DEFAULT 0 AFTER `price_held`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- Lo ya publicado en Mercado Libre salió al precio que viaja en last_payload.
+UPDATE `channel_listings` SET `synced_price` = CAST(JSON_UNQUOTE(JSON_EXTRACT(`last_payload`, '$.price')) AS UNSIGNED)
+WHERE `platform` = 'mercadolibre' AND `external_id` IS NOT NULL AND `synced_price` IS NULL
+  AND JSON_EXTRACT(`last_payload`, '$.price') IS NOT NULL;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_11_30_120000_add_price_sync_to_channel_listings_table' AS migration, 17 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

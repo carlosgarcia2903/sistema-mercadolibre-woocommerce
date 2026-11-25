@@ -112,7 +112,11 @@ class FalabellaFeedTracker
                 $listing->update($publishing
                     ? ['status' => 'error', 'last_error' => $message]
                     // synced_stock null: el control de stock lo vuelve a enviar en la pasada siguiente.
-                    : ['last_error' => $message] + ($feed->action === 'UpdateStock' ? ['synced_stock' => null] : []));
+                    : ['last_error' => $message] + match ($feed->action) {
+                        'UpdateStock' => ['synced_stock' => null],
+                        'ProductUpdate' => ['synced_price' => null],
+                        default => [],
+                    });
                 continue;
             }
 

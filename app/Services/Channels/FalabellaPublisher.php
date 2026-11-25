@@ -189,6 +189,19 @@ class FalabellaPublisher implements ChannelPublisher
         return $this->submit('UpdateStock', fn () => $this->api->updateStock($this->xml->stock(array_slice($skuToQuantity, 0, self::MAX_BATCH, true))), $listingIds);
     }
 
+    /**
+     * Un solo feed de precios para muchos SKU.
+     *
+     * @param  array<string, int|float>  $skuToPrice
+     * @param  int[]  $listingIds
+     */
+    public function updatePriceBatch(array $skuToPrice, array $listingIds = []): ChannelResult
+    {
+        return $this->submit('ProductUpdate', fn () => $this->api->productUpdate(
+            $this->xml->prices(array_slice($skuToPrice, 0, self::MAX_BATCH, true), (string) config('services.falabella.operator_code'))
+        ), $listingIds);
+    }
+
     public function updatePrice(ChannelListing $listing, float $price): ChannelResult
     {
         return $this->submit('ProductUpdate', fn () => $this->api->productUpdate(

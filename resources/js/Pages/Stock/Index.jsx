@@ -37,31 +37,43 @@ export default function Index({ variants, summary, unlinked, variantOptions, fil
 
             {flash?.success && <div className="mb-4 rounded-lg bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-4 py-3 text-sm">{flash.success}</div>}
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
                 {stat('Variantes con stock controlado', summary.variants)}
                 {stat(`Stock bajo (≤ ${summary.threshold})`, summary.low, summary.low ? 'text-amber-600' : '')}
                 {stat('Agotadas', summary.out, summary.out ? 'text-red-600' : '')}
                 {stat('Ventas sin enlazar', summary.unlinked, summary.unlinked ? 'text-amber-600' : '')}
-                {stat('Pendientes de enviar a canales', summary.pending_push)}
+                {stat('Stock por enviar a canales', summary.pending_push)}
+                {stat('Precios por enviar', summary.pending_prices, summary.held_prices ? 'text-amber-600' : '')}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div className="flex rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden text-sm">
-                    {[['variants', 'Variantes'], ['links', `Sin enlazar (${summary.unlinked})`]].map(([k, label]) => (
+                    {[['variants', 'Stock'], ['prices', `Precios${summary.held_prices ? ` (⚠ ${summary.held_prices})` : ''}`], ['links', `Sin enlazar (${summary.unlinked})`]].map(([k, label]) => (
                         <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 ${tab === k ? 'bg-brand-500 text-white' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300'}`}>{label}</button>
                     ))}
                 </div>
-                <button
-                    onClick={() => router.post(route('stock.push'), {}, { preserveScroll: true })}
-                    disabled={summary.pending_push === 0}
-                    className="px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40"
-                    title="El sistema los envía solo cada 5 minutos; esto lo hace ahora"
-                >
-                    Enviar stock ahora ({summary.pending_push})
-                </button>
+                {tab === 'prices' ? (
+                    <button
+                        onClick={() => router.post(route('stock.prices.push'), {}, { preserveScroll: true })}
+                        disabled={summary.pending_prices === 0}
+                        className="px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40"
+                        title="El sistema los envía solo cada 5 minutos; esto lo hace ahora"
+                    >
+                        Enviar precios ahora ({summary.pending_prices})
+                    </button>
+                ) : (
+                    <button
+                        onClick={() => router.post(route('stock.push'), {}, { preserveScroll: true })}
+                        disabled={summary.pending_push === 0}
+                        className="px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40"
+                        title="El sistema los envía solo cada 5 minutos; esto lo hace ahora"
+                    >
+                        Enviar stock ahora ({summary.pending_push})
+                    </button>
+                )}
             </div>
 
-            {tab === 'variants' ? (
+            {tab !== 'links' ? (
                 <>
                     <div className="flex flex-wrap gap-3 mb-3">
                         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto, talla, color o SKU…" className={`${inputCls} sm:max-w-xs`} />
@@ -75,6 +87,8 @@ export default function Index({ variants, summary, unlinked, variantOptions, fil
                         <div className="rounded-xl border border-dashed border-gray-300 dark:border-slate-700 p-10 text-center text-sm text-gray-500">
                             {filters.q || filters.low ? 'Sin resultados.' : 'Aún no hay variantes en el catálogo maestro. Crea productos en Catálogo o publícalos desde el Publicador IA.'}
                         </div>
+                    ) : tab === 'prices' ? (
+                        <PricesTable variants={variants.data} />
                     ) : (
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 overflow-x-auto">
                             <table className="w-full text-sm">
@@ -289,3 +303,93 @@ function UnlinkedTab({ unlinked, options, errors }) {
         </div>
     );
 }
+
+const fmt = (n) => (n == null ? '—' : '$' + Number(n).toLocaleString('es-CL'));
+const PRICE_PLATFORMS = ['mercadolibre', 'falabella'];
+
+function PricesTable({ variants }) {
+    return (
+        <div className="space-y-3">
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 px-4 py-3 text-xs text-blue-900 dark:text-blue-200">
+                Cada plataforma tiene su precio. El del sitio es el del catálogo; el de cada plataforma, si lo dejas vacío, es igual al del sitio (y lo sigue si lo cambias).
+                Los cambios se envían solos a las plataformas cada 5 minutos. Un cambio de más de la mitad del precio queda <strong>retenido</strong> hasta que lo confirmes, por si fue un error al escribir.
+                El margen que ves es sobre el costo de Inventario y <strong>no descuenta comisiones ni envío</strong>.
+            </div>
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead>
+                        <tr className="text-left text-xs text-gray-500 border-b border-gray-100 dark:border-slate-800">
+                            <th className="px-4 py-2">Producto</th><th className="px-2 py-2">Variante</th><th className="px-2 py-2 text-right">Costo</th>
+                            <th className="px-2 py-2">Sitio</th><th className="px-2 py-2">Mercado Libre</th><th className="px-2 py-2">Falabella</th><th className="px-4 py-2">Estado en las plataformas</th><th className="px-2 py-2" />
+                        </tr>
+                    </thead>
+                    <tbody>{variants.map((v) => <PriceRow key={v.id} v={v} />)}</tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+function PriceRow({ v }) {
+    const own = (platform) => v.listings.find((l) => l.platform === platform);
+    const initial = () => ({
+        site: String(v.sale_price ?? ''),
+        mercadolibre: own('mercadolibre')?.price != null ? String(own('mercadolibre').price) : '',
+        falabella: own('falabella')?.price != null ? String(own('falabella').price) : '',
+    });
+    const [f, setF] = useState(initial);
+    useEffect(() => setF(initial()), [v.sale_price, v.listings.map((l) => l.price).join()]);
+    const dirty = JSON.stringify(f) !== JSON.stringify(initial());
+    const [saving, setSaving] = useState(false);
+
+    const effective = (platform) => (f[platform] !== '' ? Number(f[platform]) : Number(f.site));
+    const margin = (price) => (v.cost_price && price > 0 ? Math.round(((price - v.cost_price) / price) * 100) : null);
+
+    function save() {
+        setSaving(true);
+        const channels = {};
+        PRICE_PLATFORMS.forEach((p) => { if (own(p)) channels[p] = f[p] === '' ? null : Number(f[p]); });
+        router.patch(route('stock.prices', v.id), { site: Number(f.site), channels }, { preserveScroll: true, onFinish: () => setSaving(false) });
+    }
+
+    const input = (key, placeholder, disabled = false) => (
+        <div>
+            <input type="number" min="1" value={f[key]} disabled={disabled} placeholder={placeholder} onChange={(e) => setF({ ...f, [key]: e.target.value })} className={`${inputCls} w-28`} />
+            {!disabled && margin(effective(key)) !== null && <p className={`text-[10px] mt-0.5 ${margin(effective(key)) < 15 ? 'text-amber-600' : 'text-gray-400'}`}>margen {margin(effective(key))}%</p>}
+        </div>
+    );
+
+    return (
+        <tr className="border-b border-gray-50 dark:border-slate-800/60 align-top">
+            <td className="px-4 py-2 font-medium">{v.product}</td>
+            <td className="px-2 py-2 text-gray-600 dark:text-gray-300">{[v.size, v.color].filter(Boolean).join(' / ') || 'Única'}</td>
+            <td className="px-2 py-2 text-right text-gray-500">{fmt(v.cost_price)}</td>
+            <td className="px-2 py-2">{input('site', 'Sitio')}</td>
+            <td className="px-2 py-2">{input('mercadolibre', `= ${f.site || 'sitio'}`, !own('mercadolibre'))}{!own('mercadolibre') && <p className="text-[10px] text-gray-400 mt-0.5">no publicado</p>}</td>
+            <td className="px-2 py-2">{input('falabella', `= ${f.site || 'sitio'}`, !own('falabella'))}{!own('falabella') && <p className="text-[10px] text-gray-400 mt-0.5">no publicado</p>}</td>
+            <td className="px-4 py-2 space-y-1 text-xs">
+                {v.listings.length === 0 && <span className="text-gray-400">Sin publicaciones</span>}
+                {v.listings.map((l) => (
+                    <div key={l.id}>
+                        <span className="font-medium">{PLATFORM[l.platform]}:</span>{' '}
+                        {l.price_held ? (
+                            <span className="text-amber-700">{l.price_error}{' '}
+                                <button onClick={() => router.post(route('stock.prices.confirm', l.id), {}, { preserveScroll: true })} className="underline text-brand-600">Confirmar y enviar</button>
+                            </span>
+                        ) : l.price_error ? (
+                            <span className="text-red-600">{l.price_error}</span>
+                        ) : l.synced_price === l.desired_price ? (
+                            <span className="text-green-600">{fmt(l.synced_price)} ✓</span>
+                        ) : (
+                            <span className="text-gray-500">{fmt(l.synced_price)} → {fmt(l.desired_price)} (pendiente)</span>
+                        )}
+                    </div>
+                ))}
+            </td>
+            <td className="px-2 py-2 whitespace-nowrap">
+                {dirty && <button onClick={save} disabled={saving} className="px-3 py-1.5 rounded-lg text-xs bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-50">{saving ? '…' : 'Guardar'}</button>}
+            </td>
+        </tr>
+    );
+}
+

@@ -273,6 +273,12 @@ export default function DraftPanel({ conversationId, draft, images, photos = [],
                     </p>
                 )}
 
+                {tab === 'product' && (draft.listings || []).length > 0 && (
+                    <p className="mb-4 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 px-3 py-2 text-xs text-blue-900 dark:text-blue-200">
+                        Este producto ya está publicado. Los precios y el stock de lo ya publicado se cambian en <a href={route('stock.index')} className="underline">Stock → Precios</a>: aquí solo rigen para variantes nuevas.
+                    </p>
+                )}
+
                 {tab === 'product' && (
                     <PhotosSection conversationId={conversationId} photos={photos} busy={locked} onChange={onDraftSaved} />
                 )}

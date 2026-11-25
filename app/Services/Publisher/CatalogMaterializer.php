@@ -57,14 +57,14 @@ class CatalogMaterializer
                 $size = $v['size'] ?: null;
                 $color = trim((string) ($v['color'] ?? ''));
                 $existing = $product->variants()->where('size', $size)->where('color', $color)->first();
-                $fields = ['sort_order' => $i, 'sale_price' => $v['price'], 'sku' => $v['sku'] ?: $existing?->sku];
+                $fields = ['sort_order' => $i, 'sku' => $v['sku'] ?: $existing?->sku];
 
-                // El stock lo gobierna StockService: el borrador solo lo siembra al crear la variante; republicar
-                // nunca lo pisa (las ventas ya lo habrían bajado).
+                // Stock y precio del sitio los gobiernan Stock → (StockService / Precios): el borrador solo los siembra al
+                // crear la variante; republicar nunca los pisa (las ventas ya bajaron el stock y el precio pudo cambiar).
                 if ($existing) {
                     $existing->update($fields);
                 } else {
-                    $product->variants()->create(['size' => $size, 'color' => $color, 'stock' => $v['stock'] ?? 0] + $fields);
+                    $product->variants()->create(['size' => $size, 'color' => $color, 'stock' => $v['stock'] ?? 0, 'sale_price' => $v['price']] + $fields);
                 }
             }
 

@@ -21,6 +21,12 @@ class ChannelListing extends Model
         'stock_error',
         'reported_stock',
         'reported_at',
+        'price',
+        'synced_price',
+        'price_synced_at',
+        'price_error',
+        'price_held',
+        'price_confirmed',
     ];
 
     // Cada publicación de una variante en un canal enlaza sus ventas con esa variante (control de stock).
@@ -41,6 +47,9 @@ class ChannelListing extends Model
         'published_at' => 'datetime',
         'stock_synced_at' => 'datetime',
         'reported_at' => 'datetime',
+        'price_synced_at' => 'datetime',
+        'price_held' => 'boolean',
+        'price_confirmed' => 'boolean',
     ];
 
     public function product()
