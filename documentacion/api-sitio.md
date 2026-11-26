@@ -200,6 +200,34 @@ Para generar `sitemap.xml` sin paginar todo el catálogo. `data` sigue siendo la
   "pages": [{ "slug": "cambios", "canonical_path": "/paginas/cambios", "updated_at": "…" }] }
 ```
 
+## Cuentas de clientes (`/api/v1/customers`)
+
+Única parte de la API que **escribe**. La llama **solo el servidor del sitio** (mismo `SITE_API_TOKEN`). Los clientes se guardan en `customers`, separados de los usuarios del panel.
+
+**Headers:** `Authorization: Bearer <SITE_API_TOKEN>` siempre; `X-Customer-Token: <token del cliente>` en las rutas con sesión; `X-Client-Ip: <IP del visitante>` siempre (los límites de intentos se aplican por visitante; sin él todos comparten la IP del servidor del sitio).
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /customers/register` | `name`, `email`, `password` (8 a 72), `phone`?, `accept_terms: true` | `201 {data:{token, expires_at, customer}}` |
+| `POST /customers/login` | `email`, `password` | `200` igual que arriba · `401` |
+| `GET /customers/me` 🔒 | — | `200 {data: customer}` |
+| `PATCH /customers/me` 🔒 | `name`?, `phone`? | `200 {data: customer}` |
+| `PUT /customers/password` 🔒 | `current_password`, `password` | `200` (cierra las demás sesiones) |
+| `DELETE /customers/me` 🔒 | `password` | `200` (borra la cuenta) |
+| `POST /customers/logout` 🔒 | — | `200` (siempre) |
+| `POST /customers/password/forgot` | `email` | `202` siempre, exista o no la cuenta |
+| `POST /customers/password/reset` | `token`, `password` | `200 {data:{token, expires_at, customer}}` |
+
+`customer` = `{ id, name, email, phone, created_at }`.
+
+**Errores:** `422 {message, errors:{campo:[…]}}` · `401` sin sesión válida (`code: "session_expired"`; con credenciales malas en login solo `message`; un `401` sin `X-Customer-Token` de por medio puede ser la clave del sitio) · `429 {message, retry_after}` con `Retry-After` · mensajes en español, listos para mostrar.
+
+**Sesión:** el token es opaco, dura `SITE_CUSTOMER_SESSION_DAYS` (30) y se renueva con el uso. El sitio debe guardarlo en una cookie `httpOnly`, `Secure`, `SameSite=Lax`; nunca en `localStorage` ni exponer `SITE_API_TOKEN` al navegador.
+
+**Recuperar clave:** el sistema envía el correo con un enlace `SITE_PUBLIC_URL` + `SITE_PASSWORD_RESET_PATH` (`/cuenta/restablecer?token={token}`), de un solo uso y 60 minutos. Requiere `SITE_PUBLIC_URL` y correo SMTP configurados.
+
+**Límites:** login 5 fallos por correo+visitante (20 por correo, 30 por visitante) cada 15 min; registro 10 cuentas/hora por visitante; recuperación 3/hora por correo. No hay verificación de correo.
+
 ## Caché
 
 Las respuestas llevan `ETag` y `Cache-Control: private, max-age=60`. Envía `If-None-Match` con el ETag recibido y, si nada cambió, la API responde `304` sin cuerpo. Recomendación: que el sitio cachee las fichas (ISR/caché de servidor) y se renueve con el aviso de abajo.

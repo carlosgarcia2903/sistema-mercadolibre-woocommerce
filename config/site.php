@@ -24,6 +24,11 @@ return [
     // dirección (p. ej. http://localhost:8010 en desarrollo) o si las fotos van detrás de un CDN.
     'assets_url' => rtrim((string) env('SITE_ASSETS_URL', ''), '/'),
 
+    // Cuentas de clientes: duración de la sesión (se renueva con el uso) y enlace de recuperación de clave.
+    'customer_session_days' => (int) env('SITE_CUSTOMER_SESSION_DAYS', 30),
+    'password_reset_minutes' => 60,
+    'password_reset_path' => env('SITE_PASSWORD_RESET_PATH', '/cuenta/restablecer?token={token}'),
+
     'per_page' => 24,
     'max_per_page' => 50,
 ];

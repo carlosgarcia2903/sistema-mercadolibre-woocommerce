@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        RateLimiter::for('customers', fn () => Limit::perMinute(300)->by('site-customers'));
 
         // Solo administradores editan lo que ve el público (menús, home, páginas y categorías del sitio).
         Gate::define('manage-site', fn (\App\Models\User $user) => (bool) $user->is_admin);
