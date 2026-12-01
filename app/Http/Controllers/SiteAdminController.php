@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\ShippingMethod;
 use App\Models\SitePage;
 use App\Services\ImageService;
 use App\Services\Site\SiteContent;
@@ -27,6 +28,7 @@ class SiteAdminController extends Controller
         return Inertia::render('SitioWeb/Index', $this->content->editable() + [
             'pages' => SitePage::orderBy('sort_order')->orderBy('title')->get()
                 ->map(fn ($p) => $p->only(['id', 'slug', 'title', 'body_html', 'seo_title', 'seo_description', 'is_active'])),
+            'shipping' => ShippingMethod::orderBy('sort_order')->orderBy('id')->get(),
             'options' => [
                 'categories' => Category::orderBy('sort_order')->orderBy('name')->get(['slug', 'name', 'is_active']),
                 'pages' => SitePage::orderBy('title')->get(['slug', 'title', 'is_active']),
@@ -80,6 +82,50 @@ class SiteAdminController extends Controller
         $images->disk()->put($path, $img['jpeg'], 'public');
 
         return response()->json(['path' => $path, 'url' => '/storage/' . $path, 'width' => $img['width'], 'height' => $img['height']]);
+    }
+
+    public function storeShipping(Request $request)
+    {
+        ShippingMethod::create($this->shippingData($request) + ['sort_order' => (int) ShippingMethod::max('sort_order') + 1]);
+
+        return back()->with('success', 'Método de envío creado.');
+    }
+
+    public function updateShipping(Request $request, ShippingMethod $method)
+    {
+        $method->update($this->shippingData($request));
+
+        return back()->with('success', 'Método de envío guardado.');
+    }
+
+    public function destroyShipping(ShippingMethod $method)
+    {
+        // Las órdenes guardan nombre y costo: borrar el método no las altera.
+        $method->delete();
+
+        return back()->with('success', 'Método de envío eliminado.');
+    }
+
+    protected function shippingData(Request $request): array
+    {
+        $money = ['nullable', 'integer', 'min:0', 'max:10000000'];
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:300'],
+            'price' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'seller_cost' => $money, 'free_from' => $money,
+            'regions' => ['nullable', 'array', 'max:50'], 'regions.*' => ['nullable', 'string', 'max:80'],
+            'communes' => ['nullable', 'array', 'max:400'], 'communes.*' => ['nullable', 'string', 'max:80'],
+            'is_pickup' => ['boolean'], 'is_active' => ['boolean'], 'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]);
+        foreach (['regions', 'communes'] as $k) {
+            $data[$k] = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $data[$k] ?? []))) ?: null;
+        }
+        if (!isset($data['sort_order'])) {
+            unset($data['sort_order']);
+        }
+
+        return $data;
     }
 
     public function storePage(Request $request)

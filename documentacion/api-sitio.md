@@ -228,6 +228,65 @@ Para generar `sitemap.xml` sin paginar todo el catálogo. `data` sigue siendo la
 
 **Límites:** login 5 fallos por correo+visitante (20 por correo, 30 por visitante) cada 15 min; registro 10 cuentas/hora por visitante; recuperación 3/hora por correo. No hay verificación de correo.
 
+## Compras con Mercado Pago (Checkout Pro)
+
+Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_TOKEN>` y `X-Client-Ip`. `X-Customer-Token` es opcional al comprar (con él, la orden queda en «Mis compras»; si viene y no es válido responde `401 session_expired` y no se crea nada). Sin cache. Montos en CLP enteros. **Los precios, el envío y los totales los calcula el sistema** con el precio normal (sin mayorista); cualquier precio enviado se ignora.
+
+### `GET /shipping-methods?region=&commune=&subtotal=`
+`{ data: [{ id, name, description, price, base_price, free_from, is_pickup, regions, communes }] }`. Con `region`/`commune` solo vienen los que llegan ahí (el retiro siempre). Con `subtotal`, `price` ya considera el envío gratis. Los nombres se comparan sin tildes ni mayúsculas con los escritos en el panel. Sin métodos activos no se puede comprar.
+
+### `POST /checkout/quote`
+`{ items:[{variant_id, quantity}], shipping_method_id?, region?, commune? }` → `200 { data: { lines:[{variant_id, product_slug, name, size, color, quantity, unit_price, total, image}], subtotal, shipping:{method_id,name,cost,is_pickup}|null, total, errors:[{variant_id?|field?, code, message}] } }`. Responde 200 aunque haya `errors` (`unavailable`, `stock`, `quantity`, `shipping`); las líneas con error no se suman. Hasta 30 ítems, 20 unidades cada uno.
+
+### `POST /checkout`
+```json
+{ "idempotency_key": "uuid-del-formulario",
+  "customer": { "name": "…", "email": "…", "phone": "+56 9 …" },
+  "shipping": { "method_id": 1, "address": "…", "commune": "…", "region": "…", "notes": "" },
+  "items": [{ "variant_id": 10, "quantity": 2 }] }
+```
+→ `201 { data: { order_number: "WEB-00001", access_token, payment_url, total } }`. Con retiro en tienda no se piden dirección, comuna ni región. Redirigir a `payment_url`.
+- Generar **una** `idempotency_key` por intento de compra y reutilizarla al reintentar: no duplica la orden. Misma clave con otros datos → `409`.
+- Errores: `422 {message, item_errors?, errors?}` · `409` · `429` (10 por visitante cada 10 min) · `502` (Mercado Pago no respondió: reintentar con la misma clave) · `503` (pago sin configurar).
+- `payment_url` es `null` si, al repetir la clave, la orden ya no se puede pagar.
+
+### `GET /checkout/{order_number}?access_token=`
+Para la página de resultado, con o sin cuenta. `{ data: { number, date, status, status_label, fulfillment_label, total, items_count, can_pay, items:[…], shipping:{method,cost,is_pickup} } }`. Sin datos de contacto ni dirección. `404` si el token no corresponde.
+
+### `POST /checkout/{order_number}/pay?access_token=`
+`{ data: { payment_url } }` mientras `can_pay` (pendiente o rechazada y sin vencer); si no, `409`.
+
+### Mis compras (requiere `X-Customer-Token`)
+- `GET /customers/orders?page=&per_page=` → `{ data:[{ number, date, status, status_label, fulfillment_label, total, items_count }], meta:{page, per_page, total, last_page} }`
+- `GET /customers/orders/{number}` → además `can_pay`, `items:[{ name, size, color, quantity, unit_price, total, product_slug, image }]`, `shipping:{method, cost, is_pickup, name, phone, address, commune, region, notes}`, `tracking:{carrier, number, url}|null`. `404` si no es del cliente.
+
+Solo salen órdenes del sitio compradas **con la sesión iniciada** (nunca se asocia por correo). Para pagar una pendiente desde «Mis compras» el sitio necesita el `access_token` que recibió al crearla (llega también en la vuelta de Mercado Pago).
+
+### Estados
+`pending_payment` · `paid` · `rejected` · `cancelled` · `expired` · `refunded`. `fulfillment_label` solo en pagadas: «En preparación», «Preparado»/«Listo para retirar», «Enviado»/«Entregado».
+
+### Vuelta desde Mercado Pago
+`SITE_PUBLIC_URL/checkout/resultado?order={number}&token={access_token}` (para éxito, fallo y pendiente). **No confiar en los parámetros que agrega Mercado Pago**: consultar `GET /checkout/{number}` y, si sigue pendiente, volver a consultar cada pocos segundos.
+
+## Mercado Pago: configuración y pruebas
+
+`.env` del sistema (nunca en git ni en el chat): `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `SITE_PUBLIC_URL`; opcionales `MERCADOPAGO_NOTIFICATION_URL`, `MERCADOPAGO_SANDBOX`, `WEB_ORDER_EXPIRE_HOURS`. Después, `php artisan config:clear`.
+
+**Webhook** `POST /api/webhooks/mercadopago`: valida `x-signature`, consulta el pago a la API y solo marca pagada si monto, moneda CLP y número de orden coinciden. La vuelta del navegador no cambia nada. `php artisan web:reconcile` (cada 10 min; `--paid` diario para reembolsos y contracargos) cubre avisos perdidos y expira las impagas (un pago en curso espera hasta 7 días).
+
+**Probar en local**
+1. En [Tus integraciones](https://www.mercadopago.cl/developers/panel) crear la aplicación y usuarios de prueba (vendedor y comprador, país Chile); usar las credenciales de prueba.
+2. Servir el sistema: `php artisan serve --port=8010`.
+3. Abrir un túnel HTTPS: `cloudflared tunnel --url http://localhost:8010` (o `ngrok http 8010`). El túnel expone **todo** el sistema local: cerrarlo al terminar.
+4. `MERCADOPAGO_NOTIFICATION_URL=https://<túnel>/api/webhooks/mercadopago` y `php artisan config:clear`.
+5. En la aplicación → *Webhooks*, registrar esa misma URL para el evento **Pagos** y copiar la **clave secreta** a `MERCADOPAGO_WEBHOOK_SECRET`.
+6. Comprar con el usuario comprador de prueba y las tarjetas de prueba de la documentación (el nombre del titular decide el resultado, p. ej. `APRO` aprueba y `OTHE` rechaza).
+7. Si un aviso no llega o responde 401, `php artisan web:reconcile` actualiza la orden igual; revisar `storage/logs/laravel.log`.
+
+El SMTP local está en `log`: los correos quedan en `storage/logs/laravel.log`.
+
+**Producción:** credenciales productivas, webhook en modo producción con `https://sistema.gycconfecciones.cl/api/webhooks/mercadopago` (su clave secreta es **distinta**), sin `MERCADOPAGO_NOTIFICATION_URL` (usa `APP_URL`), `MERCADOPAGO_SANDBOX=false`, SMTP real, `SITE_PUBLIC_URL` con HTTPS, cron de `schedule:run` activo, y comprobar que el hosting no bloquee el POST del webhook. Hacer una compra real pequeña y reembolsarla.
+
 ## Caché
 
 Las respuestas llevan `ETag` y `Cache-Control: private, max-age=60`. Envía `If-None-Match` con el ETag recibido y, si nada cambió, la API responde `304` sin cuerpo. Recomendación: que el sitio cachee las fichas (ISR/caché de servidor) y se renueve con el aviso de abajo.

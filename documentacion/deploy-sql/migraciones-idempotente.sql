@@ -1034,6 +1034,70 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_12_03_120000_create_customer_tables' AS migration, 20 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- ---------- 2026_12_04_120000_create_web_store_tables ----------
+CREATE TABLE IF NOT EXISTS `shipping_methods` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(80) NOT NULL,
+  `description` VARCHAR(300) NULL,
+  `price` INT UNSIGNED NOT NULL DEFAULT 0,
+  `seller_cost` INT UNSIGNED NULL,
+  `free_from` INT UNSIGNED NULL,
+  `regions` JSON NULL,
+  `communes` JSON NULL,
+  `is_pickup` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `web_orders` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` BIGINT UNSIGNED NOT NULL,
+  `customer_id` BIGINT UNSIGNED NULL,
+  `idempotency_key` VARCHAR(100) NOT NULL,
+  `request_hash` VARCHAR(64) NOT NULL,
+  `access_salt` VARCHAR(40) NOT NULL,
+  `contact_name` VARCHAR(120) NOT NULL,
+  `contact_email` VARCHAR(190) NOT NULL,
+  `contact_phone` VARCHAR(30) NOT NULL,
+  `shipping_method_id` BIGINT UNSIGNED NULL,
+  `shipping_method_name` VARCHAR(80) NOT NULL,
+  `is_pickup` TINYINT(1) NOT NULL DEFAULT 0,
+  `shipping_charged` INT UNSIGNED NOT NULL DEFAULT 0,
+  `address` VARCHAR(200) NULL,
+  `commune` VARCHAR(80) NULL,
+  `region` VARCHAR(80) NULL,
+  `notes` VARCHAR(500) NULL,
+  `tracking_carrier` VARCHAR(60) NULL,
+  `tracking_number` VARCHAR(80) NULL,
+  `tracking_url` VARCHAR(500) NULL,
+  `mp_preference_id` VARCHAR(100) NULL,
+  `mp_payment_id` VARCHAR(40) NULL,
+  `payment_status` VARCHAR(30) NULL,
+  `payment_detail` VARCHAR(80) NULL,
+  `payment_url` VARCHAR(600) NULL,
+  `review_note` VARCHAR(300) NULL,
+  `expires_at` DATETIME NULL,
+  `paid_at` DATETIME NULL,
+  `paid_notified_at` DATETIME NULL,
+  `dispatch_notified_at` DATETIME NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `web_orders_order_id_unique` (`order_id`),
+  UNIQUE KEY `web_orders_idempotency_key_unique` (`idempotency_key`),
+  KEY `web_orders_customer_id_index` (`customer_id`),
+  KEY `web_orders_mp_payment_id_index` (`mp_payment_id`),
+  CONSTRAINT `web_orders_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `web_orders_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_12_04_120000_create_web_store_tables' AS migration, 21 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

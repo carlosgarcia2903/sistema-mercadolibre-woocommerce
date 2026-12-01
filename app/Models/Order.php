@@ -39,7 +39,9 @@ class Order extends Model
     {
         return $query
             ->where(fn ($q) => $q->whereNull('orders.status')->orWhereNotIn(\Illuminate\Support\Facades\DB::raw('LOWER(orders.status)'), self::EXCLUDED_STATUSES))
-            ->whereRaw('(orders.total <= 0 OR orders.refunded_amount < orders.total)');
+            ->whereRaw('(orders.total <= 0 OR orders.refunded_amount < orders.total)')
+            // Una orden del sitio solo es venta cuando está pagada (pendiente, rechazada o expirada no cuentan).
+            ->where(fn ($q) => $q->where('orders.platform', '!=', 'web')->orWhere('orders.status', WebOrder::PAID));
     }
 
     /** Monto efectivo vendido: total menos lo reembolsado al comprador. */
@@ -49,6 +51,9 @@ class Order extends Model
     public function isCounted(): bool
     {
         if (in_array(strtolower((string) $this->status), self::EXCLUDED_STATUSES, true)) {
+            return false;
+        }
+        if ($this->platform === 'web' && $this->status !== WebOrder::PAID) {
             return false;
         }
 
@@ -69,6 +74,11 @@ class Order extends Model
         return round(collect($mlOrder['payments'] ?? [])->sum(fn ($p) => (float) ($p['transaction_amount_refunded'] ?? 0)), 2);
     }
 
+    public function webOrder()
+    {
+        return $this->hasOne(WebOrder::class);
+    }
+
     public function claims()
     {
         return $this->hasMany(MlClaim::class);
@@ -77,7 +87,7 @@ class Order extends Model
     // Órdenes sin preparar por plataforma (packs ML cuentan como 1). Excluye canceladas/devueltas y venta presencial.
     public static function pendingFulfillmentByPlatform(): array
     {
-        $platforms = ['woocommerce', 'mercadolibre', 'falabella', 'paris'];
+        $platforms = ['web', 'woocommerce', 'mercadolibre', 'falabella', 'paris'];
 
         $rows = static::query()
             ->whereIn('platform', $platforms)

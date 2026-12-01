@@ -23,7 +23,11 @@ export function PendingBadge({ count, className = '' }) {
 
 // Menú "Órdenes" con un submenú por marketplace. Apunta a /orders?tab=<plataforma>,
 // los mismos tabs que ya existen dentro de la página de Órdenes.
+// La tienda propia (pagos en línea) solo existe en Órdenes, no en Productos.
+const STORE = { key: 'web', label: 'Tienda online', dot: 'bg-pink-500' };
+
 export default function OrdersMenu({ onNavigate, mobile = false, label = 'Órdenes', routeName = 'orders.index', badges = true }) {
+    const channels = routeName === 'orders.index' ? [STORE, ...MARKETPLACES] : MARKETPLACES;
     const { url, props } = usePage();
     const pending = badges ? (props.pendingOrders ?? { total: 0, byPlatform: {} }) : { total: 0, byPlatform: {} };
     const onOrders = route().current(routeName);
@@ -91,7 +95,7 @@ export default function OrdersMenu({ onNavigate, mobile = false, label = 'Órden
                         className="overflow-hidden"
                     >
                         <div className="ml-4 mt-1 space-y-0.5 border-l border-gray-200 pl-2 dark:border-slate-700">
-                            {MARKETPLACES.map((m) => {
+                            {channels.map((m) => {
                                 const active = currentTab === m.key;
                                 return (
                                     <Link

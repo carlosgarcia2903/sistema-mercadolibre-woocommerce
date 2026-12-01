@@ -18,9 +18,9 @@ class RentabilidadController extends Controller
     public function index(Request $request)
     {
         $tab      = $request->query('tab', 'mercadolibre');
-        $platform = in_array($tab, ['mercadolibre', 'falabella', 'paris', 'presencial', 'woocommerce'], true) ? $tab : 'woocommerce';
+        $platform = in_array($tab, ['web', 'mercadolibre', 'falabella', 'paris', 'presencial', 'woocommerce'], true) ? $tab : 'woocommerce';
         // ML, Falabella, Paris y presencial almacenan received_amount a nivel de orden → usan neto recibido.
-        $isMl     = in_array($platform, ['mercadolibre', 'falabella', 'paris', 'presencial'], true);
+        $isMl     = in_array($platform, ['web', 'mercadolibre', 'falabella', 'paris', 'presencial'], true);
 
         $month = $request->query('month', now()->format('Y-m'));
         try {
@@ -152,7 +152,9 @@ class RentabilidadController extends Controller
             ? ($isMl ? $totalReceived : $totalGross) - $totalCost
             : null;
 
-        $periodOrders = \App\Models\Order::where('platform', $platform)->whereBetween('ordered_at', [$start, $end]);
+        $periodOrders = \App\Models\Order::where('platform', $platform)->whereBetween('ordered_at', [$start, $end])
+            // Las órdenes del sitio que nunca se pagaron no son ventas descartadas.
+            ->when($platform === 'web', fn ($q) => $q->whereIn('status', ['paid', 'refunded']));
         $totalRefunded   = (float) (clone $periodOrders)->sum('refunded_amount');
         $cancelledOrders = (clone $periodOrders)->count() - (clone $periodOrders)->counted()->count();
 

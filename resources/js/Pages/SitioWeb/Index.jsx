@@ -5,7 +5,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Reorder } from 'framer-motion';
 import { useState } from 'react';
 
-const TABS = [['menus', 'Menús'], ['home', 'Home'], ['ajustes', 'Ajustes'], ['paginas', 'Páginas']];
+const TABS = [['menus', 'Menús'], ['home', 'Home'], ['ajustes', 'Ajustes'], ['paginas', 'Páginas'], ['envios', 'Envíos']];
 const card = 'bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-5';
 const btnPrimary = 'px-5 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium shadow-sm shadow-violet-600/30 hover:bg-violet-700 disabled:opacity-50';
 const btnGhost = 'px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 text-sm hover:bg-gray-50 dark:hover:bg-slate-800';
@@ -380,7 +380,89 @@ function PagesTab({ pages, paths, errors }) {
     );
 }
 
-export default function Index({ auth, menu, home, settings, pages, options, preview, paths }) {
+const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '' };
+const money = (v) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(v);
+
+function ShippingTab({ methods, errors }) {
+    const [editing, setEditing] = useState(null);
+    const [form, setForm] = useState(EMPTY_SHIP);
+    const [saving, setSaving] = useState(false);
+    const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+    const err = (k) => errors?.[k] && <p className="text-xs text-red-500 mt-1">{errors[k]}</p>;
+    const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    const num = (v) => (v === '' || v === null ? null : v);
+
+    function open(m) {
+        setEditing(m);
+        setForm(m === 'new' ? EMPTY_SHIP : {
+            name: m.name, description: m.description || '', price: m.price, seller_cost: m.seller_cost ?? '', free_from: m.free_from ?? '',
+            regions: (m.regions || []).join(', '), communes: (m.communes || []).join(', '), is_pickup: m.is_pickup, is_active: m.is_active, sort_order: m.sort_order,
+        });
+    }
+    function save(e) {
+        e.preventDefault();
+        setSaving(true);
+        const payload = { ...form, seller_cost: num(form.seller_cost), free_from: num(form.free_from), sort_order: num(form.sort_order), regions: list(form.regions), communes: list(form.communes) };
+        const opts = { preserveScroll: true, onFinish: () => setSaving(false), onSuccess: () => setEditing(null) };
+        editing === 'new' ? router.post(route('site.shipping.store'), payload, opts) : router.patch(route('site.shipping.update', editing.id), payload, opts);
+    }
+    function remove() {
+        if (!confirm(`¿Eliminar «${editing.name}»? Las órdenes ya hechas no cambian.`)) return;
+        router.delete(route('site.shipping.destroy', editing.id), { preserveScroll: true, onSuccess: () => setEditing(null) });
+    }
+
+    return (
+        <div className="space-y-3">
+            <div className="flex justify-between items-center gap-3">
+                <p className="text-sm text-gray-500">Métodos que el cliente puede elegir al comprar. Sin métodos activos no se puede comprar.</p>
+                <button type="button" className={btnPrimary} onClick={() => open('new')}>＋ Nuevo método</button>
+            </div>
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 overflow-hidden">
+                <table className="min-w-full text-sm">
+                    <tbody>
+                        {methods.length === 0 && <tr><td className="py-10 text-center text-gray-400">Aún no hay métodos de envío.</td></tr>}
+                        {methods.map((m) => (
+                            <tr key={m.id} onClick={() => open(m)} className="border-b border-gray-50 dark:border-slate-800/60 hover:bg-gray-50 dark:hover:bg-slate-800/30 cursor-pointer">
+                                <td className="py-2.5 px-5 font-medium">{m.name}{m.is_pickup && <span className="ml-2 text-xs text-gray-400">retiro</span>}</td>
+                                <td className="py-2.5 px-4">{money(m.price)}{m.free_from != null && <span className="text-xs text-gray-400"> · gratis desde {money(m.free_from)}</span>}</td>
+                                <td className="py-2.5 px-4"><span className={`text-xs px-2 py-0.5 rounded ${m.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300'}`}>{m.is_active ? 'Activo' : 'Inactivo'}</span></td>
+                                <td className="py-2.5 px-4 text-right text-violet-600 font-medium">Editar</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <Modal show={!!editing} onClose={() => setEditing(null)} maxWidth="2xl">
+                {editing && (
+                    <form onSubmit={save} className="p-6 space-y-4 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100">
+                        <h3 className="font-semibold">{editing === 'new' ? 'Nuevo método de envío' : `Editar «${editing.name}»`}</h3>
+                        <div><label className={labelCls}>Nombre</label><input className={inputCls} value={form.name} onChange={set('name')} required />{err('name')}</div>
+                        <div><label className={labelCls}>Descripción (plazo, courier…)</label><input className={inputCls} value={form.description} onChange={set('description')} />{err('description')}</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div><label className={labelCls}>Precio para el cliente</label><input type="number" min="0" className={inputCls} value={form.price} onChange={set('price')} required />{err('price')}</div>
+                            <div><label className={labelCls}>Costo para la tienda</label><input type="number" min="0" className={inputCls} value={form.seller_cost} onChange={set('seller_cost')} placeholder="igual al precio" />{err('seller_cost')}</div>
+                            <div><label className={labelCls}>Gratis desde (subtotal)</label><input type="number" min="0" className={inputCls} value={form.free_from} onChange={set('free_from')} placeholder="nunca" />{err('free_from')}</div>
+                        </div>
+                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="rounded" checked={form.is_pickup} onChange={set('is_pickup')} /> Es retiro en tienda (no pide dirección)</label>
+                        {!form.is_pickup && (
+                            <>
+                                <div><label className={labelCls}>Solo estas regiones (separadas por coma; vacío = todas)</label><input className={inputCls} value={form.regions} onChange={set('regions')} />{err('regions')}</div>
+                                <div><label className={labelCls}>…o estas comunas (separadas por coma)</label><textarea rows={2} className={inputCls} value={form.communes} onChange={set('communes')} />{err('communes')}</div>
+                            </>
+                        )}
+                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="rounded" checked={form.is_active} onChange={set('is_active')} /> Activo</label>
+                        <div className="flex items-center justify-between pt-2">
+                            {editing !== 'new' ? <button type="button" onClick={remove} className="text-sm text-red-500">Eliminar</button> : <span />}
+                            <div className="flex gap-2"><button type="button" onClick={() => setEditing(null)} className={btnGhost}>Cancelar</button><button type="submit" disabled={saving} className={btnPrimary}>{saving ? 'Guardando…' : 'Guardar'}</button></div>
+                        </div>
+                    </form>
+                )}
+            </Modal>
+        </div>
+    );
+}
+
+export default function Index({ auth, menu, home, settings, pages, shipping, options, preview, paths }) {
     const { flash, errors } = usePage().props;
     const [tab, setTab] = useState(() => { try { return localStorage.getItem('site-tab') || 'menus'; } catch { return 'menus'; } });
     const go = (t) => { setTab(t); try { localStorage.setItem('site-tab', t); } catch { /* sin almacenamiento */ } };
@@ -411,6 +493,7 @@ export default function Index({ auth, menu, home, settings, pages, options, prev
                     {tab === 'home' && <HomeTab home={home} options={options} errors={errors} />}
                     {tab === 'ajustes' && <SettingsTab settings={settings} errors={errors} />}
                     {tab === 'paginas' && <PagesTab pages={pages} paths={paths} errors={errors} />}
+                    {tab === 'envios' && <ShippingTab methods={shipping} errors={errors} />}
 
                     <details className={card}>
                         <summary className="cursor-pointer text-sm font-medium">Vista previa: lo que recibe el sitio ahora</summary>

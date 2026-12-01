@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 
 const PLATFORMS = [
+    { key: 'web', label: 'Tienda online', dot: 'bg-pink-500' },
     { key: 'woocommerce', label: 'Sitio Web', dot: 'bg-violet-500' },
     { key: 'mercadolibre', label: 'Mercado Libre', dot: 'bg-amber-400' },
     { key: 'falabella', label: 'Falabella', dot: 'bg-green-500' },

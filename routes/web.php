@@ -98,6 +98,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
     Route::post('/orders/sync', [OrdersController::class, 'sync'])->name('orders.sync');
     Route::patch('/orders/{order}/fulfillment', [OrdersController::class, 'updateFulfillment'])->name('orders.updateFulfillment');
+    Route::patch('/orders/{order}/web', [OrdersController::class, 'updateWeb'])->name('orders.updateWeb');
     Route::patch('/orders/{order}/status', [OrdersController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::get('/rentabilidad', [RentabilidadController::class, 'index'])->name('rentabilidad.index');
     Route::patch('/variants/{variant}/cost', [RentabilidadController::class, 'updateCost'])->name('variants.updateCost');
@@ -124,6 +125,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/sitio-web/home', [SiteAdminController::class, 'home'])->name('site.home');
         Route::put('/sitio-web/ajustes', [SiteAdminController::class, 'settings'])->name('site.settings');
         Route::post('/sitio-web/imagenes', [SiteAdminController::class, 'image'])->middleware('throttle:30,1')->name('site.image');
+        Route::post('/sitio-web/envios', [SiteAdminController::class, 'storeShipping'])->name('site.shipping.store');
+        Route::patch('/sitio-web/envios/{method}', [SiteAdminController::class, 'updateShipping'])->name('site.shipping.update');
+        Route::delete('/sitio-web/envios/{method}', [SiteAdminController::class, 'destroyShipping'])->name('site.shipping.destroy');
         Route::post('/sitio-web/paginas', [SiteAdminController::class, 'storePage'])->name('site.pages.store');
         Route::patch('/sitio-web/paginas/{page}', [SiteAdminController::class, 'updatePage'])->name('site.pages.update');
         Route::delete('/sitio-web/paginas/{page}', [SiteAdminController::class, 'destroyPage'])->name('site.pages.destroy');

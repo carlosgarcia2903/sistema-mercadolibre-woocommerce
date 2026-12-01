@@ -12,6 +12,9 @@ Artisan::command('inspire', function () {
 Schedule::command('sync:woocommerce')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:mercadolibre')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:falabella')->everyThirtyMinutes()->withoutOverlapping();
+// Órdenes del sitio: concilia con Mercado Pago (por si se pierde un aviso) y expira las impagas.
+Schedule::command('web:reconcile')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('web:reconcile --paid')->dailyAt('04:00')->withoutOverlapping();
 Schedule::command('stock:push')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('price:push')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('falabella:poll-feeds')->everyFiveMinutes()->withoutOverlapping();

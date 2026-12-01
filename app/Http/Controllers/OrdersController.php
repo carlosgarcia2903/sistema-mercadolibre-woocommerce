@@ -20,7 +20,7 @@ class OrdersController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'woocommerce');
-        $platform = in_array($tab, ['mercadolibre', 'falabella', 'paris', 'presencial', 'woocommerce'], true) ? $tab : 'woocommerce';
+        $platform = in_array($tab, ['web', 'mercadolibre', 'falabella', 'paris', 'presencial', 'woocommerce'], true) ? $tab : 'woocommerce';
         $filters = [
             'order_id' => trim((string) $request->query('order_id', '')),
             'date_from' => (string) $request->query('date_from', ''),
@@ -154,9 +154,9 @@ class OrdersController extends Controller
             );
         } else {
             // WooCommerce, Falabella, Paris y presencial: paginación estándar (sin packs)
-            $isMarketplace = in_array($platform, ['falabella', 'paris', 'presencial'], true);
+            $isMarketplace = in_array($platform, ['web', 'falabella', 'paris', 'presencial'], true);
             $orders = $query
-                ->with(['sales.product', 'latestMlPdf'])
+                ->with(['sales.product', 'latestMlPdf', 'webOrder'])
                 ->orderByDesc('ordered_at')
                 ->paginate(20)
                 ->withQueryString()
@@ -187,6 +187,11 @@ class OrdersController extends Controller
                             ? route('mlpdfs.download', $order->latestMlPdf)
                             : null,
                         'total_received'         => $isMarketplace ? (float) $order->received_amount : null,
+                        'web'                    => $order->webOrder ? $order->webOrder->only([
+                            'contact_name', 'contact_email', 'contact_phone', 'shipping_method_name', 'is_pickup', 'shipping_charged',
+                            'address', 'commune', 'region', 'notes', 'tracking_carrier', 'tracking_number', 'tracking_url',
+                            'mp_payment_id', 'payment_status', 'payment_detail', 'review_note',
+                        ]) : null,
                         'items'                  => $order->sales->map(fn ($sale) => [
                             'name'       => $sale->product?->name ?? 'Producto',
                             'size'       => $sale->size,
@@ -338,11 +343,36 @@ class OrdersController extends Controller
         return response()->json(['status' => $newStatus, 'email_sent' => $emailSent]);
     }
 
+    /** Datos de seguimiento y revisión de una orden del sitio (el cliente los ve en «Mis compras»). */
+    public function updateWeb(Request $request, Order $order)
+    {
+        $web = $order->webOrder;
+        abort_unless($order->platform === 'web' && $web, 404);
+
+        $data = $request->validate([
+            'tracking_carrier' => ['nullable', 'string', 'max:60'],
+            'tracking_number' => ['nullable', 'string', 'max:80'],
+            'tracking_url' => ['nullable', 'string', 'max:500', 'url:http,https'],
+            'review_resolved' => ['boolean'],
+        ]);
+        if (!empty($data['review_resolved'])) {
+            $data['review_note'] = null;
+        }
+        unset($data['review_resolved']);
+        $web->update($data);
+
+        return back()->with('success', 'Pedido actualizado.');
+    }
+
     public function updateFulfillment(Request $request, Order $order)
     {
         $validated = $request->validate([
             'fulfillment_status' => ['required', 'in:' . implode(',', self::FULFILLMENT_STATUSES)],
         ]);
+
+        if ($order->platform === 'web' && $order->status !== \App\Models\WebOrder::PAID) {
+            return response()->json(['error' => 'Solo las órdenes pagadas pasan por bodega.'], 422);
+        }
 
         // Un pack de ML es una sola compra/paquete: se actualizan todas sus órdenes juntas.
         $query = $order->pack_id
@@ -353,6 +383,10 @@ class OrdersController extends Controller
             'fulfillment_status' => $validated['fulfillment_status'],
             'fulfillment_updated_at' => $validated['fulfillment_status'] === 'pending' ? null : now(),
         ]);
+
+        if ($order->platform === 'web' && $validated['fulfillment_status'] === 'dispatched') {
+            app(\App\Services\Web\PaymentProcessor::class)->notifyDispatched($order->webOrder()->with('order')->first());
+        }
 
         return response()->json(['fulfillment_status' => $validated['fulfillment_status']]);
     }

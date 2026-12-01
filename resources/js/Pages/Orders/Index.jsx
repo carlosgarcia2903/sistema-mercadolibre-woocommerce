@@ -44,6 +44,16 @@ function formatMoney(value) {
 
 // Identidad visual por plataforma — un solo lugar para colores, emoji e ícono.
 const PLATFORMS = {
+    web: {
+        label: 'Tienda online',
+        short: 'Online',
+        emoji: '💳',
+        color: 'pink',
+        dot: 'bg-pink-500',
+        activeTab: 'bg-pink-600 text-white shadow-sm shadow-pink-600/30',
+        syncBtn: 'bg-pink-600 hover:bg-pink-700 focus-visible:ring-pink-400',
+        header: 'bg-violet-700',
+    },
     woocommerce: {
         label: 'Sitio Web',
         short: 'Sitio Web',
@@ -99,7 +109,7 @@ const PLATFORMS = {
 // Plataformas que se sincronizan por API (botones de "Sincronizar").
 const TAB_ORDER = ['woocommerce', 'mercadolibre', 'falabella', 'paris'];
 // Todas las plataformas visibles como tab, incluida "presencial" (se carga desde /pos, no se sincroniza).
-const ALL_TABS = [...TAB_ORDER, 'presencial'];
+const ALL_TABS = ['web', ...TAB_ORDER, 'presencial'];
 
 // Estados de WooCommerce (los únicos editables desde acá) — el value es el slug
 // real que WooCommerce espera vía API; el label es solo para mostrar en español,
@@ -131,6 +141,8 @@ const ORDER_STATUS_LABELS = {
     canceled: 'Cancelado',
     returned: 'Devuelto',
     pending_payment: 'Pago pendiente',
+    rejected: 'Pago rechazado',
+    expired: 'Expirada',
     return_shipped_by_customer: 'Devolución enviada por el cliente',
     return_waiting_for_approval: 'Devolución en revisión',
     return_rejected: 'Devolución rechazada',
@@ -225,12 +237,66 @@ function FulfillmentControl({ status, onChange, busy }) {
     );
 }
 
+/** Pedido de la tienda online: contacto, entrega, pago y seguimiento. */
+function WebOrderBlock({ order, onSaved }) {
+    const w = order.web;
+    const [form, setForm] = useState({ tracking_carrier: w.tracking_carrier || '', tracking_number: w.tracking_number || '', tracking_url: w.tracking_url || '' });
+    const [saving, setSaving] = useState(false);
+    const { errors = {} } = usePage().props;
+    const save = (extra = {}) => {
+        setSaving(true);
+        router.patch(route('orders.updateWeb', order.id), { ...form, ...extra }, {
+            preserveScroll: true, preserveState: true, onFinish: () => setSaving(false),
+            onSuccess: () => onSaved({ ...form, ...(extra.review_resolved ? { review_note: null } : {}) }),
+        });
+    };
+    const input = 'rounded-lg border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-100 text-sm w-full';
+
+    return (
+        <div className="space-y-3">
+            {w.review_note && (
+                <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+                    <span>⚠ {w.review_note}</span>
+                    <button type="button" disabled={saving} onClick={() => save({ review_resolved: true })} className="underline font-semibold">Marcar como revisado</button>
+                </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm text-gray-700 dark:text-gray-200">
+                <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
+                    <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Contacto</p>
+                    <p className="font-semibold">{w.contact_name}</p><p>{w.contact_email}</p><p>{w.contact_phone}</p>
+                </div>
+                <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
+                    <p className="text-xs font-semibold uppercase text-gray-400 mb-1">{w.is_pickup ? 'Retiro en tienda' : 'Envío'}</p>
+                    <p className="font-semibold">{w.shipping_method_name} · {formatMoney(w.shipping_charged)}</p>
+                    {!w.is_pickup && <p>{w.address}, {w.commune}, {w.region}</p>}
+                    {w.notes && <p className="italic mt-1">{w.notes}</p>}
+                </div>
+                <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
+                    <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Pago (Mercado Pago)</p>
+                    <p>{w.mp_payment_id ? `Pago #${w.mp_payment_id}` : 'Sin pago registrado'}</p>
+                    <p>{w.payment_status}{w.payment_detail ? ` · ${w.payment_detail}` : ''}</p>
+                </div>
+            </div>
+            <div className="rounded-xl border border-gray-200 dark:border-slate-700 p-3 space-y-2">
+                <p className="text-xs font-semibold uppercase text-gray-400">Seguimiento (guárdalo antes de marcar como despachado: va en el correo)</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input className={input} placeholder="Courier" value={form.tracking_carrier} onChange={(e) => setForm({ ...form, tracking_carrier: e.target.value })} />
+                    <input className={input} placeholder="Número de seguimiento" value={form.tracking_number} onChange={(e) => setForm({ ...form, tracking_number: e.target.value })} />
+                    <input className={input} placeholder="https://… (enlace)" value={form.tracking_url} onChange={(e) => setForm({ ...form, tracking_url: e.target.value })} />
+                </div>
+                {errors.tracking_url && <p className="text-xs text-red-500">{errors.tracking_url}</p>}
+                <button type="button" disabled={saving} onClick={() => save()} className="px-4 py-1.5 rounded-lg bg-violet-600 text-white text-sm font-medium disabled:opacity-50">{saving ? 'Guardando…' : 'Guardar seguimiento'}</button>
+            </div>
+        </div>
+    );
+}
+
 export default function Index({ auth, orders, tab, filters = {}, statusOptions = [], deliveryStatusOptions = [], fulfillmentCounts = {} }) {
     const { props } = usePage();
     const flash = props.flash || {};
 
     const platform = PLATFORMS[tab] ?? PLATFORMS.woocommerce;
-    const isMarketplace = tab === 'mercadolibre' || tab === 'falabella' || tab === 'paris' || tab === 'presencial';
+    const isMarketplace = tab === 'web' || tab === 'mercadolibre' || tab === 'falabella' || tab === 'paris' || tab === 'presencial';
 
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [syncing, setSyncing] = useState(null);
@@ -692,11 +758,14 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             )}
                                             {tab !== 'presencial' && (
                                                 <td className="py-2.5 px-4">
-                                                    <FulfillmentControl
-                                                        status={fulfillmentOverrides[o.id] ?? o.fulfillment_status}
-                                                        busy={!!fulfillmentBusy[o.id]}
-                                                        onChange={(next) => setFulfillment(o, next)}
-                                                    />
+                                                    {tab === 'web' && o.status !== 'paid' ? <span className="text-gray-400">—</span> : (
+                                                        <FulfillmentControl
+                                                            status={fulfillmentOverrides[o.id] ?? o.fulfillment_status}
+                                                            busy={!!fulfillmentBusy[o.id]}
+                                                            onChange={(next) => setFulfillment(o, next)}
+                                                        />
+                                                    )}
+                                                    {o.web?.review_note && <div className="mt-1 text-xs font-semibold text-red-600">⚠ Revisar pago</div>}
                                                 </td>
                                             )}
                                             <td className="py-2.5 px-4 text-right">
@@ -871,6 +940,11 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                 })()}
 
                                 {/* Reclamos y devoluciones de esta venta */}
+                                {selectedOrder.web && (
+                                    <WebOrderBlock key={selectedOrder.id} order={selectedOrder}
+                                        onSaved={(web) => setSelectedOrder((prev) => ({ ...prev, web: { ...prev.web, ...web } }))} />
+                                )}
+
                                 {(selectedOrder.claims || []).length > 0 && (
                                     <div className="rounded-xl border border-amber-200 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-900/10 p-4 text-sm space-y-3">
                                         <p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">Reclamos y devoluciones de esta venta</p>

@@ -40,6 +40,11 @@ class StockLinker
 
     public function resolve(Order $order, Sale $sale): ?StockLink
     {
+        // El sitio vende directamente variantes del catálogo maestro: no necesita enlace.
+        if ($order->platform === 'web') {
+            return $sale->variant_id ? (new StockLink())->forceFill(['variant_id' => $sale->variant_id, 'created_at' => '2000-01-01']) : null;
+        }
+
         $key = $this->keyFor($order, $sale);
 
         return $key ? $this->resolveKey($key['platform'], $key['external_id'], $key['size'], $key['color']) : null;
@@ -120,6 +125,7 @@ class StockLinker
             ->join('orders', 'orders.id', '=', 'sales.order_id')
             ->leftJoin('products', 'products.id', '=', 'sales.product_id')
             ->where('orders.ordered_at', '>=', now()->subDays($days))
+            ->where('orders.platform', '!=', 'web')
             ->select([
                 'orders.platform',
                 'sales.variant_id',

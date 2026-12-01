@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CustomerController;
+use App\Http\Controllers\Api\V1\CustomerOrderController;
+use App\Http\Controllers\Api\V1\MercadoPagoWebhookController;
 use App\Http\Controllers\Api\V1\SiteCatalogController;
 use App\Http\Controllers\Api\V1\SiteContentController;
 use Illuminate\Support\Facades\Route;
@@ -37,3 +40,19 @@ Route::prefix('v1/customers')
         Route::post('/password/forgot', 'forgot');
         Route::post('/password/reset', 'reset');
     });
+
+// Compras del sitio (solo las llama el servidor del sitio).
+Route::prefix('v1')
+    ->middleware(['site.token', 'throttle:customers'])
+    ->group(function () {
+        Route::get('/shipping-methods', [CheckoutController::class, 'shippingMethods']);
+        Route::post('/checkout/quote', [CheckoutController::class, 'quote']);
+        Route::post('/checkout', [CheckoutController::class, 'store']);
+        Route::get('/checkout/{number}', [CheckoutController::class, 'show']);
+        Route::post('/checkout/{number}/pay', [CheckoutController::class, 'pay']);
+        Route::get('/customers/orders', [CustomerOrderController::class, 'index']);
+        Route::get('/customers/orders/{number}', [CustomerOrderController::class, 'show']);
+    });
+
+// Público: se autentica con la firma de Mercado Pago.
+Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)->middleware('throttle:300,1');
