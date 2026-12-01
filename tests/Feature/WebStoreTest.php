@@ -277,6 +277,33 @@ class WebStoreTest extends TestCase
         $this->assertEquals($paidAt, $order->webOrder->fresh()->paid_at);
     }
 
+    public function test_the_paid_email_carries_a_pdf_receipt_only_for_the_customer(): void
+    {
+        $order = $this->paidOrder();
+
+        Mail::assertSent(PedidoWeb::class, function ($m) use ($order) {
+            if ($m->kind !== 'paid') {
+                return false;
+            }
+            $att = $m->attachments();
+
+            return count($att) === 1 && $att[0]->as === "Comprobante-{$order->platform_order_id}.pdf" && $att[0]->mime === 'application/pdf';
+        });
+        Mail::assertSent(PedidoWeb::class, fn ($m) => $m->kind === 'store' && $m->attachments() === []);
+    }
+
+    public function test_the_receipt_pdf_is_a_valid_pdf_with_the_order_number(): void
+    {
+        $order = $this->paidOrder();
+        $order = $order->fresh(['sales.product', 'webOrder']);
+        $html = view('pdfs.comprobante-pedido-web', ['order' => $order])->render();
+        $data = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->output();
+
+        $this->assertStringContainsString($order->platform_order_id, $html);
+        $this->assertStringStartsWith('%PDF', $data);
+        $this->assertGreaterThan(1500, strlen($data));
+    }
+
     public function test_a_different_amount_or_currency_never_marks_it_paid(): void
     {
         $order = $this->buy();
