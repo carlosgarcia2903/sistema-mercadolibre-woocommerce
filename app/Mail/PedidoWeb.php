@@ -27,7 +27,7 @@ class PedidoWeb extends Mailable
 
         return new Envelope(subject: match ($this->kind) {
             'paid' => "Recibimos tu pago · Pedido {$n}",
-            'store' => "Nueva venta en el sitio · {$n}",
+            'store' => "🛒 Nueva orden Sitio Web {$n} — " . ($this->order->webOrder->contact_name ?? ''),
             'dispatched' => $this->order->webOrder->is_pickup ? "Tu pedido {$n} fue entregado" : "Tu pedido {$n} va en camino",
             default => "Revisar pago del pedido {$n}",
         });
@@ -35,13 +35,13 @@ class PedidoWeb extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'emails.pedido-web');
+        return new Content(view: $this->kind === 'store' ? 'emails.venta-sitio-web' : 'emails.pedido-web');
     }
 
-    /** Comprobante en PDF solo para el cliente al confirmarse el pago; si no se puede generar, el correo sale igual sin adjunto. */
+    /** Comprobante en PDF para el cliente y para la tienda al confirmarse el pago; si no se puede generar, el correo sale igual sin adjunto. */
     public function attachments(): array
     {
-        if ($this->kind !== 'paid') {
+        if (!in_array($this->kind, ['paid', 'store'], true)) {
             return [];
         }
 

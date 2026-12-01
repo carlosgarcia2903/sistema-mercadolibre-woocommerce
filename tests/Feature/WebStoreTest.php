@@ -277,7 +277,7 @@ class WebStoreTest extends TestCase
         $this->assertEquals($paidAt, $order->webOrder->fresh()->paid_at);
     }
 
-    public function test_the_paid_email_carries_a_pdf_receipt_only_for_the_customer(): void
+    public function test_the_paid_and_store_emails_carry_a_pdf_receipt(): void
     {
         $order = $this->paidOrder();
 
@@ -289,7 +289,7 @@ class WebStoreTest extends TestCase
 
             return count($att) === 1 && $att[0]->as === "Comprobante-{$order->platform_order_id}.pdf" && $att[0]->mime === 'application/pdf';
         });
-        Mail::assertSent(PedidoWeb::class, fn ($m) => $m->kind === 'store' && $m->attachments() === []);
+        Mail::assertSent(PedidoWeb::class, fn ($m) => $m->kind === 'store' && count($m->attachments()) === 1 && str_contains($m->render(), 'Nueva orden #' . $order->platform_order_id));
     }
 
     public function test_the_receipt_pdf_is_a_valid_pdf_with_the_order_number(): void
