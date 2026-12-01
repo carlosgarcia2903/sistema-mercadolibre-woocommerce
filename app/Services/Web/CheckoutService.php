@@ -155,7 +155,7 @@ class CheckoutService
     public function preparePayment(WebOrder $web): string
     {
         $order = $web->order->load('sales.product');
-        $back = config('site.public_url') . '/checkout/resultado?order=' . urlencode($order->platform_order_id) . '&token=' . $web->accessToken();
+        $back = (config('mercadopago.return_base_url') ?: config('site.public_url')) . '/checkout/resultado?order=' . urlencode($order->platform_order_id) . '&token=' . $web->accessToken();
 
         $items = $order->sales->map(fn ($s) => [
             'id' => (string) $s->variant_id,
