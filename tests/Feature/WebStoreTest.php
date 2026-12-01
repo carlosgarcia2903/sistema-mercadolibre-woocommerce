@@ -155,6 +155,65 @@ class WebStoreTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
+    protected function blueMethod(string $tier = 'S'): ShippingMethod
+    {
+        return ShippingMethod::create([
+            'name' => 'Blue Express', 'price' => 0, 'rate_tier' => $tier,
+            'region_rates' => ['Valparaíso' => ['XS' => 3900, 'S' => 4500, 'M' => 6000], 'Aysén' => ['S' => 9500], 'Metropolitana de Santiago' => ['S' => 3650]],
+        ]);
+    }
+
+    public function test_a_rate_table_method_charges_the_regions_rate_for_the_chosen_tier_and_only_covers_listed_regions(): void
+    {
+        $blue = $this->blueMethod();
+        $items = [['variant_id' => $this->variant->id, 'quantity' => 1]];
+
+        $q = fn (array $extra) => $this->api('POST', '/checkout/quote', ['shipping_method_id' => $blue->id, 'items' => $items] + $extra)->assertOk()->json('data');
+        $this->assertSame(4500, $q(['region' => 'valparaiso'])['shipping']['cost']);        // sin tildes ni mayúsculas
+        $this->assertSame(9500, $q(['region' => 'Aysén'])['shipping']['cost']);
+        $this->assertSame('shipping', $q(['region' => 'Los Lagos'])['errors'][0]['code']);   // sin tarifa: no llega
+        $this->assertSame('shipping', $q([])['errors'][0]['code']);                          // sin región no se puede calcular
+
+        $blue->update(['rate_tier' => 'M']);
+        $this->assertSame(6000, $q(['region' => 'Valparaíso'])['shipping']['cost']);
+        $this->assertSame('shipping', $q(['region' => 'Aysén'])['errors'][0]['code']);       // ese tramo no tiene tarifa ahí
+    }
+
+    public function test_a_rate_table_order_charges_and_costs_the_same_rate(): void
+    {
+        $blue = $this->blueMethod();
+        $order = $this->buy(['shipping' => ['method_id' => $blue->id, 'region' => 'Valparaíso', 'commune' => 'Viña del Mar']]);
+
+        $this->assertSame(4500, (int) $order->webOrder->shipping_charged);
+        $this->assertSame(4500.0, (float) $order->shipping_cost);
+        $this->assertSame(24500.0, (float) $order->total);                                   // 2 × 10.000 + envío
+        $this->api('POST', '/checkout', $this->payload(['shipping' => ['method_id' => $blue->id, 'region' => 'Los Lagos'], 'idempotency_key' => 'otra']))->assertStatus(422);
+    }
+
+    public function test_the_shipping_methods_list_shows_rate_methods_only_with_a_region_and_with_its_price(): void
+    {
+        $this->blueMethod();
+
+        $this->assertSame(['Courier'], array_column($this->api('GET', '/shipping-methods')->json('data'), 'name'));
+        $rows = collect($this->api('GET', '/shipping-methods?region=' . urlencode('Valparaíso'))->json('data'))->keyBy('name');
+        $this->assertSame(4500, $rows['Blue Express']['price']);
+        $this->assertSame(3000, $rows['Courier']['price']);
+        $this->assertNull(collect($this->api('GET', '/shipping-methods?region=' . urlencode('Los Lagos'))->json('data'))->firstWhere('name', 'Blue Express'));
+    }
+
+    public function test_admins_save_a_rate_table_and_junk_is_dropped(): void
+    {
+        $this->actingAs(\App\Models\User::factory()->create(['is_admin' => true]))
+            ->post(route('site.shipping.store'), [
+                'name' => 'Blue', 'price' => 0, 'rate_tier' => 'XL',
+                'region_rates' => ['Valparaíso' => ['S' => '4500', 'ZZ' => '1', 'M' => ''], 'Vacía' => ['S' => '']],
+            ])->assertSessionHasNoErrors();
+
+        $m = ShippingMethod::where('name', 'Blue')->first();
+        $this->assertSame(['Valparaíso' => ['S' => 4500]], $m->region_rates);
+        $this->assertSame('XL', $m->rate_tier);
+    }
+
     public function test_stock_only_blocks_when_the_site_hides_out_of_stock_products(): void
     {
         $this->buy();                                                             // stock 0: se fabrica a pedido

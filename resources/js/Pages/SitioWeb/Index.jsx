@@ -380,10 +380,10 @@ function PagesTab({ pages, paths, errors }) {
     );
 }
 
-const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '' };
+const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '', use_rates: false, rate_tier: 'S', region_rates: {} };
 const money = (v) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(v);
 
-function ShippingTab({ methods, errors }) {
+function ShippingTab({ methods, errors, blueRates }) {
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState(EMPTY_SHIP);
     const [saving, setSaving] = useState(false);
@@ -397,15 +397,18 @@ function ShippingTab({ methods, errors }) {
         setForm(m === 'new' ? EMPTY_SHIP : {
             name: m.name, description: m.description || '', price: m.price, seller_cost: m.seller_cost ?? '', free_from: m.free_from ?? '',
             regions: (m.regions || []).join(', '), communes: (m.communes || []).join(', '), is_pickup: m.is_pickup, is_active: m.is_active, sort_order: m.sort_order,
+            use_rates: !!(m.region_rates && Object.keys(m.region_rates).length), rate_tier: m.rate_tier || 'S', region_rates: m.region_rates || {},
         });
     }
     function save(e) {
         e.preventDefault();
         setSaving(true);
-        const payload = { ...form, seller_cost: num(form.seller_cost), free_from: num(form.free_from), sort_order: num(form.sort_order), regions: list(form.regions), communes: list(form.communes) };
+        const payload = { ...form, seller_cost: num(form.seller_cost), free_from: num(form.free_from), sort_order: num(form.sort_order), regions: list(form.regions), communes: list(form.communes), region_rates: form.use_rates && !form.is_pickup ? form.region_rates : null, rate_tier: form.use_rates ? form.rate_tier : null };
         const opts = { preserveScroll: true, onFinish: () => setSaving(false), onSuccess: () => setEditing(null) };
         editing === 'new' ? router.post(route('site.shipping.store'), payload, opts) : router.patch(route('site.shipping.update', editing.id), payload, opts);
     }
+    const setRate = (region, tier, v) => setForm((f) => ({ ...f, region_rates: { ...f.region_rates, [region]: { ...(f.region_rates[region] || {}), [tier]: v } } }));
+    const loadBlue = () => setForm((f) => ({ ...f, use_rates: true, region_rates: JSON.parse(JSON.stringify(blueRates.table)), name: f.name || 'Blue Express', description: f.description || 'Envío a todo Chile con Blue Express' }));
     function remove() {
         if (!confirm(`¿Eliminar «${editing.name}»? Las órdenes ya hechas no cambian.`)) return;
         router.delete(route('site.shipping.destroy', editing.id), { preserveScroll: true, onSuccess: () => setEditing(null) });
@@ -424,7 +427,7 @@ function ShippingTab({ methods, errors }) {
                         {methods.map((m) => (
                             <tr key={m.id} onClick={() => open(m)} className="border-b border-gray-50 dark:border-slate-800/60 hover:bg-gray-50 dark:hover:bg-slate-800/30 cursor-pointer">
                                 <td className="py-2.5 px-5 font-medium">{m.name}{m.is_pickup && <span className="ml-2 text-xs text-gray-400">retiro</span>}</td>
-                                <td className="py-2.5 px-4">{money(m.price)}{m.free_from != null && <span className="text-xs text-gray-400"> · gratis desde {money(m.free_from)}</span>}</td>
+                                <td className="py-2.5 px-4">{m.region_rates && Object.keys(m.region_rates).length ? <>Tarifa por región <span className="text-xs text-gray-400">· tramo {m.rate_tier} ({blueRates.tiers[m.rate_tier]})</span></> : money(m.price)}{m.free_from != null && <span className="text-xs text-gray-400"> · gratis desde {money(m.free_from)}</span>}</td>
                                 <td className="py-2.5 px-4"><span className={`text-xs px-2 py-0.5 rounded ${m.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300'}`}>{m.is_active ? 'Activo' : 'Inactivo'}</span></td>
                                 <td className="py-2.5 px-4 text-right text-violet-600 font-medium">Editar</td>
                             </tr>
@@ -438,13 +441,49 @@ function ShippingTab({ methods, errors }) {
                         <h3 className="font-semibold">{editing === 'new' ? 'Nuevo método de envío' : `Editar «${editing.name}»`}</h3>
                         <div><label className={labelCls}>Nombre</label><input className={inputCls} value={form.name} onChange={set('name')} required />{err('name')}</div>
                         <div><label className={labelCls}>Descripción (plazo, courier…)</label><input className={inputCls} value={form.description} onChange={set('description')} />{err('description')}</div>
+                        {!form.is_pickup && (
+                            <div className="rounded-xl border border-gray-200 dark:border-slate-700 p-3 space-y-3">
+                                <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="rounded" checked={form.use_rates} onChange={set('use_rates')} /> Cobrar según una tabla de tarifas por región y peso (ej. Blue Express)</label>
+                                {form.use_rates && (
+                                    <>
+                                        <div className="flex flex-wrap items-end gap-3">
+                                            <div>
+                                                <label className={labelCls}>Tramo de peso que se cobra a todos los pedidos</label>
+                                                <select className={inputCls} value={form.rate_tier} onChange={set('rate_tier')}>
+                                                    {Object.entries(blueRates.tiers).map(([k, label]) => <option key={k} value={k}>{k} · {label}</option>)}
+                                                </select>
+                                            </div>
+                                            <button type="button" onClick={loadBlue} className={btnGhost}>Cargar tarifas públicas de Blue Express</button>
+                                        </div>
+                                        <p className="text-xs text-gray-500">El cliente paga la tarifa de su región en el tramo elegido, y ese mismo valor es el costo para la tienda. Solo se ofrece en las regiones con tarifa. Revisa con Blue si los valores incluyen IVA.</p>
+                                        <div className="overflow-x-auto max-h-72 overflow-y-auto border border-gray-100 dark:border-slate-800 rounded-lg">
+                                            <table className="min-w-full text-xs">
+                                                <thead className="sticky top-0 bg-gray-50 dark:bg-slate-800"><tr><th className="text-left px-2 py-1.5">Región</th>{Object.keys(blueRates.tiers).map((t) => <th key={t} className={`px-2 py-1.5 ${t === form.rate_tier ? 'text-violet-600' : ''}`}>{t}</th>)}</tr></thead>
+                                                <tbody>
+                                                    {Object.keys(form.region_rates).length === 0 && <tr><td colSpan={6} className="px-2 py-4 text-center text-gray-400">Sin tarifas: usa el botón de arriba para cargarlas.</td></tr>}
+                                                    {Object.entries(form.region_rates).map(([region, tiers]) => (
+                                                        <tr key={region} className="border-t border-gray-50 dark:border-slate-800">
+                                                            <td className="px-2 py-1 whitespace-nowrap">{region}</td>
+                                                            {Object.keys(blueRates.tiers).map((t) => (
+                                                                <td key={t} className="px-1 py-0.5"><input type="number" min="0" className={`${inputCls} !py-1 !px-1.5 w-20 text-right ${t === form.rate_tier ? '!border-violet-400' : ''}`} value={tiers?.[t] ?? ''} onChange={(e) => setRate(region, t, e.target.value)} /></td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        {err('region_rates')}
+                                    </>
+                                )}
+                            </div>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div><label className={labelCls}>Precio para el cliente</label><input type="number" min="0" className={inputCls} value={form.price} onChange={set('price')} required />{err('price')}</div>
                             <div><label className={labelCls}>Costo para la tienda</label><input type="number" min="0" className={inputCls} value={form.seller_cost} onChange={set('seller_cost')} placeholder="igual al precio" />{err('seller_cost')}</div>
                             <div><label className={labelCls}>Gratis desde (subtotal)</label><input type="number" min="0" className={inputCls} value={form.free_from} onChange={set('free_from')} placeholder="nunca" />{err('free_from')}</div>
                         </div>
                         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="rounded" checked={form.is_pickup} onChange={set('is_pickup')} /> Es retiro en tienda (no pide dirección)</label>
-                        {!form.is_pickup && (
+                        {!form.is_pickup && !form.use_rates && (
                             <>
                                 <div><label className={labelCls}>Solo estas regiones (separadas por coma; vacío = todas)</label><input className={inputCls} value={form.regions} onChange={set('regions')} />{err('regions')}</div>
                                 <div><label className={labelCls}>…o estas comunas (separadas por coma)</label><textarea rows={2} className={inputCls} value={form.communes} onChange={set('communes')} />{err('communes')}</div>
@@ -462,7 +501,7 @@ function ShippingTab({ methods, errors }) {
     );
 }
 
-export default function Index({ auth, menu, home, settings, pages, shipping, options, preview, paths }) {
+export default function Index({ auth, menu, home, settings, pages, shipping, blueRates, options, preview, paths }) {
     const { flash, errors } = usePage().props;
     const [tab, setTab] = useState(() => { try { return localStorage.getItem('site-tab') || 'menus'; } catch { return 'menus'; } });
     const go = (t) => { setTab(t); try { localStorage.setItem('site-tab', t); } catch { /* sin almacenamiento */ } };
@@ -493,7 +532,7 @@ export default function Index({ auth, menu, home, settings, pages, shipping, opt
                     {tab === 'home' && <HomeTab home={home} options={options} errors={errors} />}
                     {tab === 'ajustes' && <SettingsTab settings={settings} errors={errors} />}
                     {tab === 'paginas' && <PagesTab pages={pages} paths={paths} errors={errors} />}
-                    {tab === 'envios' && <ShippingTab methods={shipping} errors={errors} />}
+                    {tab === 'envios' && <ShippingTab methods={shipping} errors={errors} blueRates={blueRates} />}
 
                     <details className={card}>
                         <summary className="cursor-pointer text-sm font-medium">Vista previa: lo que recibe el sitio ahora</summary>

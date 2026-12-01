@@ -32,12 +32,13 @@ class CheckoutController extends Controller
         $filtering = isset($f['region']) || isset($f['commune']);
 
         return $this->json(['data' => ShippingMethod::active()->orderBy('sort_order')->orderBy('id')->get()
+            ->filter(fn ($m) => !$m->usesRates() || ($f['region'] ?? null) !== null)
             ->filter(fn ($m) => !$filtering || $m->covers($f['region'] ?? null, $f['commune'] ?? null))
             ->map(fn ($m) => [
                 'id' => $m->id, 'name' => $m->name, 'description' => $m->description,
-                'price' => isset($f['subtotal']) ? $m->priceFor((int) $f['subtotal']) : $m->price,
-                'base_price' => $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
-                'regions' => $m->is_pickup ? [] : ($m->regions ?? []), 'communes' => $m->is_pickup ? [] : ($m->communes ?? []),
+                'price' => isset($f['subtotal']) || $m->usesRates() ? $m->priceFor((int) ($f['subtotal'] ?? 0), $f['region'] ?? null) : $m->price,
+                'base_price' => $m->usesRates() ? $m->rateFor($f['region'] ?? null) : $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
+                'regions' => $m->is_pickup ? [] : ($m->usesRates() ? array_keys($m->region_rates) : ($m->regions ?? [])), 'communes' => $m->is_pickup ? [] : ($m->communes ?? []),
             ])->values()]);
     }
 

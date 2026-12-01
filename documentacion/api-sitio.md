@@ -233,6 +233,8 @@ Para generar `sitemap.xml` sin paginar todo el catálogo. `data` sigue siendo la
 Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_TOKEN>` y `X-Client-Ip`. `X-Customer-Token` es opcional al comprar (con él, la orden queda en «Mis compras»; si viene y no es válido responde `401 session_expired` y no se crea nada). Sin cache. Montos en CLP enteros. **Los precios, el envío y los totales los calcula el sistema** con el precio normal (sin mayorista); cualquier precio enviado se ignora.
 
 ### `GET /shipping-methods?region=&commune=&subtotal=`
+
+> Un método con **tarifa por región** (p. ej. Blue Express) solo aparece cuando se envía `region`, y su `price` es la tarifa de esa región para el tramo de peso configurado (`free_from` sigue aplicando si se define). Sin tarifa en esa región, no se lista. En `/checkout/quote` y `/checkout`, elegir un método así sin región da error de envío.
 `{ data: [{ id, name, description, price, base_price, free_from, is_pickup, regions, communes }] }`. Con `region`/`commune` solo vienen los que llegan ahí (el retiro siempre). Con `subtotal`, `price` ya considera el envío gratis. Los nombres se comparan sin tildes ni mayúsculas con los escritos en el panel. Sin métodos activos no se puede comprar.
 
 ### `POST /checkout/quote`

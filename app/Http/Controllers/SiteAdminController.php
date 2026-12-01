@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\ShippingMethod;
+use App\Support\BlueExpressRates;
 use App\Models\SitePage;
 use App\Services\ImageService;
 use App\Services\Site\SiteContent;
@@ -29,6 +30,7 @@ class SiteAdminController extends Controller
             'pages' => SitePage::orderBy('sort_order')->orderBy('title')->get()
                 ->map(fn ($p) => $p->only(['id', 'slug', 'title', 'body_html', 'seo_title', 'seo_description', 'is_active'])),
             'shipping' => ShippingMethod::orderBy('sort_order')->orderBy('id')->get(),
+            'blueRates' => ['tiers' => BlueExpressRates::TIERS, 'table' => BlueExpressRates::TABLE],
             'options' => [
                 'categories' => Category::orderBy('sort_order')->orderBy('name')->get(['slug', 'name', 'is_active']),
                 'pages' => SitePage::orderBy('title')->get(['slug', 'title', 'is_active']),
@@ -106,6 +108,25 @@ class SiteAdminController extends Controller
         return back()->with('success', 'Método de envío eliminado.');
     }
 
+    /** Solo tramos conocidos y regiones con al menos una tarifa; los vacíos se descartan. */
+    protected function cleanRates(array $rates): array
+    {
+        $out = [];
+        foreach ($rates as $region => $tiers) {
+            $row = [];
+            foreach (array_keys(BlueExpressRates::TIERS) as $t) {
+                if (isset($tiers[$t]) && $tiers[$t] !== '') {
+                    $row[$t] = (int) $tiers[$t];
+                }
+            }
+            if ($row && trim((string) $region) !== '') {
+                $out[trim((string) $region)] = $row;
+            }
+        }
+
+        return $out;
+    }
+
     protected function shippingData(Request $request): array
     {
         $money = ['nullable', 'integer', 'min:0', 'max:10000000'];
@@ -117,7 +138,16 @@ class SiteAdminController extends Controller
             'regions' => ['nullable', 'array', 'max:50'], 'regions.*' => ['nullable', 'string', 'max:80'],
             'communes' => ['nullable', 'array', 'max:400'], 'communes.*' => ['nullable', 'string', 'max:80'],
             'is_pickup' => ['boolean'], 'is_active' => ['boolean'], 'sort_order' => ['nullable', 'integer', 'min:0'],
+            'rate_tier' => ['nullable', 'string', 'in:' . implode(',', array_keys(BlueExpressRates::TIERS))],
+            'region_rates' => ['nullable', 'array', 'max:20'], 'region_rates.*' => ['nullable', 'array'], 'region_rates.*.*' => ['nullable', 'integer', 'min:0', 'max:10000000'],
         ]);
+        $data['region_rates'] = $this->cleanRates($data['region_rates'] ?? []);
+        if (!$data['region_rates'] || !empty($data['is_pickup'])) {
+            $data['region_rates'] = null;
+            $data['rate_tier'] = null;
+        } elseif (empty($data['rate_tier'])) {
+            $data['rate_tier'] = 'S';
+        }
         foreach (['regions', 'communes'] as $k) {
             $data[$k] = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $data[$k] ?? []))) ?: null;
         }

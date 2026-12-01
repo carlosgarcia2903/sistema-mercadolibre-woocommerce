@@ -1098,6 +1098,15 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_12_04_120000_create_web_store_tables' AS migration, 21 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- Tarifas por región en los métodos de envío (Blue Express)
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shipping_methods' AND COLUMN_NAME = 'rate_tier');
+SET @q := IF(@c = 0, 'ALTER TABLE `shipping_methods` ADD COLUMN `rate_tier` VARCHAR(2) NULL AFTER `communes`, ADD COLUMN `region_rates` JSON NULL AFTER `rate_tier`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_12_05_120000_add_rates_to_shipping_methods' AS migration, 22 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

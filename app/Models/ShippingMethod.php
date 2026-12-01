@@ -7,11 +7,11 @@ use Illuminate\Support\Str;
 
 class ShippingMethod extends Model
 {
-    protected $fillable = ['name', 'description', 'price', 'seller_cost', 'free_from', 'regions', 'communes', 'is_pickup', 'is_active', 'sort_order'];
+    protected $fillable = ['name', 'description', 'price', 'seller_cost', 'free_from', 'regions', 'communes', 'rate_tier', 'region_rates', 'is_pickup', 'is_active', 'sort_order'];
 
     protected $casts = [
         'price' => 'integer', 'seller_cost' => 'integer', 'free_from' => 'integer',
-        'regions' => 'array', 'communes' => 'array', 'is_pickup' => 'boolean', 'is_active' => 'boolean',
+        'regions' => 'array', 'communes' => 'array', 'region_rates' => 'array', 'is_pickup' => 'boolean', 'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)
@@ -19,9 +19,34 @@ class ShippingMethod extends Model
         return $query->where('is_active', true);
     }
 
+    /** Método con tarifa por región y tramo de peso (p. ej. Blue Express): el precio sale de la tabla, no de `price`. */
+    public function usesRates(): bool
+    {
+        return !$this->is_pickup && !empty($this->region_rates) && $this->rate_tier !== null;
+    }
+
+    /** Tarifa del tramo para esa región, o null si el método no llega ahí. */
+    public function rateFor(?string $region): ?int
+    {
+        if (!$this->usesRates() || $region === null || trim($region) === '') {
+            return null;
+        }
+        $norm = fn ($v) => Str::lower(trim(Str::ascii((string) $v)));
+        foreach ($this->region_rates as $name => $tiers) {
+            if ($norm($name) === $norm($region) && isset($tiers[$this->rate_tier])) {
+                return (int) $tiers[$this->rate_tier];
+            }
+        }
+
+        return null;
+    }
+
     /** Sin restricciones (o retiro en tienda) sirve para todo; con ellas, basta que calce la región o la comuna. */
     public function covers(?string $region, ?string $commune): bool
     {
+        if ($this->usesRates()) {
+            return $this->rateFor($region) !== null;
+        }
         if ($this->is_pickup || (!$this->regions && !$this->communes)) {
             return true;
         }
@@ -31,13 +56,22 @@ class ShippingMethod extends Model
         return $in($this->regions, $region) || $in($this->communes, $commune);
     }
 
-    public function priceFor(int $subtotal): int
+    public function priceFor(int $subtotal, ?string $region = null): int
     {
-        return $this->free_from !== null && $subtotal >= $this->free_from ? 0 : $this->price;
+        if ($this->free_from !== null && $subtotal >= $this->free_from) {
+            return 0;
+        }
+
+        return $this->usesRates() ? (int) $this->rateFor($region) : $this->price;
     }
 
-    public function sellerCost(): int
+    /** Lo que le cuesta el envío a la tienda: con tarifa por región, la tarifa misma. */
+    public function sellerCost(?string $region = null): int
     {
+        if ($this->usesRates()) {
+            return (int) $this->rateFor($region);
+        }
+
         return $this->seller_cost ?? ($this->is_pickup ? 0 : $this->price);
     }
 }
