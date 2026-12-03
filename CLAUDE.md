@@ -254,6 +254,8 @@ php artisan sync:paris --after=2026-06-01T00:00:00Z # histórico
 
 Sincroniza órdenes de WooCommerce desde la API REST de WC.
 
+**Aviso por correo:** `NuevaOrdenWooCommerce` (con PDF) se envía **solo cuando la orden está pagada** (`processing` o `completed`, `SyncWooCommerce::PAID_STATUSES`), una sola vez (`orders.new_order_notified_at`, reclamada atómicamente; si el correo falla se reintenta en el siguiente sync). Las órdenes `pending`, `on-hold`, canceladas o fallidas no avisan, porque pueden no pagarse nunca.
+
 ### Sync programado (scheduler)
 
 Definido en `routes/console.php`. Todos los syncs corren **cada 30 minutos** (`everyThirtyMinutes()`), trayendo órdenes desde las 00:00 del día anterior:

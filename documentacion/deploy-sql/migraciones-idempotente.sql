@@ -1107,6 +1107,19 @@ INSERT INTO `migrations` (`migration`, `batch`)
 SELECT * FROM (SELECT '2026_12_05_120000_add_rates_to_shipping_methods' AS migration, 22 AS batch) t
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
 
+-- Aviso de venta WooCommerce solo cuando está pagada: marca de «ya avisado»
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'new_order_notified_at');
+SET @q := IF(@c = 0, 'ALTER TABLE `orders` ADD COLUMN `new_order_notified_at` TIMESTAMP NULL AFTER `fulfillment_updated_at`', 'SELECT 1');
+PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT * FROM (SELECT '2026_12_06_120000_add_new_order_notified_at_to_orders' AS migration, 23 AS batch) t
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE migration = t.migration);
+
+-- Solo la primera vez (si la columna se acaba de crear): las órdenes WooCommerce ya no pendientes ya se avisaron al crearse.
+UPDATE `orders` SET `new_order_notified_at` = NOW()
+WHERE `platform` = 'woocommerce' AND `new_order_notified_at` IS NULL AND (`status` IS NULL OR `status` <> 'pending') AND @c = 0;
+
 -- ============================================================================
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)

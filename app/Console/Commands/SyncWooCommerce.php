@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Mail;
 
 class SyncWooCommerce extends Command
 {
+    /** Estados de WooCommerce con el pago ya recibido. */
+    public const PAID_STATUSES = ['processing', 'completed'];
+
     protected $signature = 'sync:woocommerce {--after= : ISO8601 date to fetch orders after}';
     protected $description = 'Sync products and orders from WooCommerce';
 
@@ -56,10 +59,6 @@ class SyncWooCommerce extends Command
             $orders = $wc->fetchOrders($page, 50, $after);
 
             foreach ($orders as $o) {
-                $esNueva = !Order::where('platform', 'woocommerce')
-                    ->where('platform_order_id', (string) $o['id'])
-                    ->exists();
-
                 $order = Order::updateOrCreate(
                     ['platform' => 'woocommerce', 'platform_order_id' => (string) $o['id']],
                     [
@@ -108,14 +107,21 @@ class SyncWooCommerce extends Command
                 // Stock maestro: descuenta la orden (o la devuelve si se canceló). Idempotente.
                 \App\Services\Stock\StockOrderSync::applySafely($order);
 
-                if ($esNueva) {
-                    $nuevas++;
-                    try {
-                        $this->info("Enviando correo para orden #{$o['id']}...");
-                        Mail::to(config('mail.orders_to'))
-                            ->send(new NuevaOrdenWooCommerce($o));
-                    } catch (\Throwable $e) {
-                        $this->error("No se pudo enviar correo de orden #{$o['id']}: " . $e->getMessage());
+                // Solo se avisa cuando el pago ya está hecho: «pending» puede cancelarse o no pagarse nunca.
+                // Se avisa una sola vez; si el correo falla, se reintenta en el próximo sync.
+                if (in_array($order->status, self::PAID_STATUSES, true)) {
+                    $claimed = Order::whereKey($order->id)->whereNull('new_order_notified_at')->update(['new_order_notified_at' => now()]);
+                    if ($claimed) {
+                        $nuevas++;
+                        try {
+                            $this->info("Enviando correo para orden #{$o['id']}...");
+                            Mail::to(config('mail.orders_to'))
+                                ->send(new NuevaOrdenWooCommerce($o));
+                        } catch (\Throwable $e) {
+                            Order::whereKey($order->id)->update(['new_order_notified_at' => null]);
+                            $nuevas--;
+                            $this->error("No se pudo enviar correo de orden #{$o['id']}: " . $e->getMessage());
+                        }
                     }
                 }
             }
@@ -124,9 +130,9 @@ class SyncWooCommerce extends Command
         } while (!empty($orders));
 
         if ($nuevas > 0) {
-            $this->info("Se enviaron {$nuevas} correo(s) con órdenes nuevas.");
+            $this->info("Se enviaron {$nuevas} correo(s) de órdenes pagadas.");
         } else {
-            $this->info('Sin órdenes nuevas, no se enviaron correos.');
+            $this->info('Sin órdenes pagadas nuevas, no se enviaron correos.');
         }
 
         $this->info('WooCommerce sync complete.');
