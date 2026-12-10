@@ -35,6 +35,7 @@ class SyncFalabella extends Command
 
         $ordenesNuevas = [];
         $correosNuevos = [];
+        $porConfirmar  = [];
 
         do {
             // OJO: no se envía CreatedAfter a la API. Se comprobó que el filtro de
@@ -194,6 +195,10 @@ class SyncFalabella extends Command
                     $pdfPath = $storedPdfPath;
                 }
 
+                if ($status === 'pending' && config('services.falabella.auto_confirm')) {
+                    $porConfirmar[] = $order;
+                }
+
                 if ($esNueva) {
                     $correosNuevos[] = [
                         'order_id' => $orderId,
@@ -209,6 +214,13 @@ class SyncFalabella extends Command
 
             $offset += $limit;
         } while (!empty($orders) && count($orders) === $limit);
+
+        foreach ($porConfirmar as $order) {
+            $res = $fb->confirmOrder($order);
+            $this->{$res['ok'] ? 'info' : 'error'}($res['ok']
+                ? "Orden {$order->platform_order_id} confirmada automáticamente."
+                : "No se pudo confirmar {$order->platform_order_id}: {$res['error']}");
+        }
 
         foreach ($correosNuevos as $datos) {
             try {

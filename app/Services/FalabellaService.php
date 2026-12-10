@@ -363,4 +363,43 @@ class FalabellaService
 
         return $last;
     }
+
+    /**
+     * Confirma una orden pendiente tras volver a consultar su estado real en Falabella
+     * (no hace nada si ya no está pendiente). Lo usan el botón "Confirmar envío" y la
+     * confirmación automática del sync. Acción real e irreversible.
+     *
+     * @return array{ok:bool,status:int,error:?string}
+     */
+    public function confirmOrder(\App\Models\Order $order): array
+    {
+        try {
+            $items = $this->getOrderItems($order->platform_order_id);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'status' => 502, 'error' => 'No se pudo consultar Falabella: ' . $e->getMessage()];
+        }
+
+        if (empty($items)) {
+            return ['ok' => false, 'status' => 422, 'error' => 'Falabella no devolvió ítems para esta orden.'];
+        }
+
+        $notPending = collect($items)->pluck('Status')->unique()->reject(fn ($s) => $s === 'pending')->values();
+        if ($notPending->isNotEmpty()) {
+            return ['ok' => false, 'status' => 422, 'error' => 'Esta orden ya no está pendiente en Falabella (estado: ' . $notPending->implode(', ') . '). Se actualizó la lista.'];
+        }
+
+        $result = $this->setStatusToReadyToShip(
+            collect($items)->pluck('OrderItemId')->map(fn ($i) => (int) $i)->all(),
+            $items[0]['ShipmentProvider'] ?? null,
+            $items[0]['PackageId'] ?? null,
+        );
+
+        if (!$result['ok']) {
+            return ['ok' => false, 'status' => 422, 'error' => 'Falabella rechazó la confirmación: ' . $result['message'] . ' No se cambió nada; puedes confirmarla en el panel de Falabella.'];
+        }
+
+        $order->update(['status' => 'ready_to_ship']);
+
+        return ['ok' => true, 'status' => 200, 'error' => null];
+    }
 }

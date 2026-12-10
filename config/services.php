@@ -57,6 +57,8 @@ return [
         'api_key' => env('FALABELLA_API_KEY'),
         // Código de operación del país en BusinessUnit (Chile: facl).
         'operator_code' => env('FALABELLA_OPERATOR_CODE', 'facl'),
+        // Confirma solo (pending → ready_to_ship) las órdenes nuevas que trae el sync. Acción irreversible.
+        'auto_confirm' => filter_var(env('FALABELLA_AUTO_CONFIRM', false), FILTER_VALIDATE_BOOLEAN),
         // La documentación solo muestra el XML crudo en el body con este tipo de contenido.
         'post_content_type' => env('FALABELLA_POST_CONTENT_TYPE', 'application/x-www-form-urlencoded'),
     ],
