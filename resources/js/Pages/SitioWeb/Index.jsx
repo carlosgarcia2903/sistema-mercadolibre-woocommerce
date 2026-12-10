@@ -408,7 +408,7 @@ function ShippingTab({ methods, errors, blueRates }) {
         editing === 'new' ? router.post(route('site.shipping.store'), payload, opts) : router.patch(route('site.shipping.update', editing.id), payload, opts);
     }
     const setRate = (region, tier, v) => setForm((f) => ({ ...f, region_rates: { ...f.region_rates, [region]: { ...(f.region_rates[region] || {}), [tier]: v } } }));
-    const loadBlue = () => setForm((f) => ({ ...f, use_rates: true, region_rates: JSON.parse(JSON.stringify(blueRates.table)), name: f.name || 'Blue Express', description: f.description || 'Envío a todo Chile con Blue Express' }));
+    const loadBlue = (point = false) => setForm((f) => ({ ...f, use_rates: true, region_rates: JSON.parse(JSON.stringify(point ? blueRates.point_table : blueRates.table)), name: f.name || (point ? 'Blue Express (retiro en punto)' : 'Blue Express'), description: f.description || (point ? 'Retira en un Punto Blue Express o Copec' : 'Envío a todo Chile con Blue Express') }));
     function remove() {
         if (!confirm(`¿Eliminar «${editing.name}»? Las órdenes ya hechas no cambian.`)) return;
         router.delete(route('site.shipping.destroy', editing.id), { preserveScroll: true, onSuccess: () => setEditing(null) });
@@ -453,7 +453,8 @@ function ShippingTab({ methods, errors, blueRates }) {
                                                     {Object.entries(blueRates.tiers).map(([k, label]) => <option key={k} value={k}>{k} · {label}</option>)}
                                                 </select>
                                             </div>
-                                            <button type="button" onClick={loadBlue} className={btnGhost}>Cargar tarifas públicas de Blue Express</button>
+                                            <button type="button" onClick={() => loadBlue(false)} className={btnGhost}>Cargar tarifas Blue Express (a domicilio)</button>
+                                            <button type="button" onClick={() => loadBlue(true)} className={btnGhost}>Cargar tarifas Blue Express (punto Blue / Copec)</button>
                                         </div>
                                         <p className="text-xs text-gray-500">El cliente paga la tarifa de su región en el tramo elegido, y ese mismo valor es el costo para la tienda. Solo se ofrece en las regiones con tarifa. Revisa con Blue si los valores incluyen IVA.</p>
                                         <div className="overflow-x-auto max-h-72 overflow-y-auto border border-gray-100 dark:border-slate-800 rounded-lg">

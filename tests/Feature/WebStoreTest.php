@@ -205,13 +205,13 @@ class WebStoreTest extends TestCase
     {
         $this->actingAs(\App\Models\User::factory()->create(['is_admin' => true]))
             ->post(route('site.shipping.store'), [
-                'name' => 'Blue', 'price' => 0, 'rate_tier' => 'XL',
+                'name' => 'Blue', 'price' => 0, 'rate_tier' => 'L',
                 'region_rates' => ['Valparaíso' => ['S' => '4500', 'ZZ' => '1', 'M' => ''], 'Vacía' => ['S' => '']],
             ])->assertSessionHasNoErrors();
 
         $m = ShippingMethod::where('name', 'Blue')->first();
         $this->assertSame(['Valparaíso' => ['S' => 4500]], $m->region_rates);
-        $this->assertSame('XL', $m->rate_tier);
+        $this->assertSame('L', $m->rate_tier);
     }
 
     public function test_stock_only_blocks_when_the_site_hides_out_of_stock_products(): void
@@ -662,5 +662,22 @@ class WebStoreTest extends TestCase
             ->where('orders.data.0.web.invoice_rut', '12.345.678-5')
             ->where('orders.data.0.web.invoice_business_name', 'Textiles Sur SpA')
             ->etc());
+    }
+
+    public function test_blue_express_tables_follow_the_zone_guide(): void
+    {
+        $home = \App\Support\BlueExpressRates::home();
+        $point = \App\Support\BlueExpressRates::point();
+
+        $this->assertSame(5600, $home['Valparaíso']['S']);                       // Santiago → Centro, talla S
+        $this->assertSame(4200, $home['Metropolitana de Santiago']['S']);
+        $this->assertSame(9500, $home['Aysén']['S']);
+        $this->assertSame(9500, $home['Arica y Parinacota']['S']);               // extremo norte = extremo sur
+        $this->assertSame(17000, $home['Magallanes y de la Antártica Chilena']['L']);
+        $this->assertSame(3700, $point['Metropolitana de Santiago']['S']);
+        $this->assertSame(5100, $point['Biobío']['S']);
+        $this->assertSame(16500, $point['Aysén']['L']);
+        $this->assertSame(['XS', 'S', 'M', 'L'], array_keys($home['Maule']));
+        $this->assertCount(16, $home);
     }
 }

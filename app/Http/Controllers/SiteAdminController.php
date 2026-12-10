@@ -30,7 +30,7 @@ class SiteAdminController extends Controller
             'pages' => SitePage::orderBy('sort_order')->orderBy('title')->get()
                 ->map(fn ($p) => $p->only(['id', 'slug', 'title', 'body_html', 'seo_title', 'seo_description', 'is_active'])),
             'shipping' => ShippingMethod::orderBy('sort_order')->orderBy('id')->get(),
-            'blueRates' => ['tiers' => BlueExpressRates::TIERS, 'table' => BlueExpressRates::TABLE],
+            'blueRates' => ['tiers' => BlueExpressRates::TIERS, 'table' => BlueExpressRates::home(), 'point_table' => BlueExpressRates::point()],
             'options' => [
                 'categories' => Category::orderBy('sort_order')->orderBy('name')->get(['slug', 'name', 'is_active']),
                 'pages' => SitePage::orderBy('title')->get(['slug', 'title', 'is_active']),
