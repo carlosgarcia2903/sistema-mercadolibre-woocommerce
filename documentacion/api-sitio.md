@@ -245,22 +245,25 @@ Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_T
 { "idempotency_key": "uuid-del-formulario",
   "customer": { "name": "…", "email": "…", "phone": "+56 9 …" },
   "shipping": { "method_id": 1, "address": "…", "commune": "…", "region": "…", "notes": "" },
-  "items": [{ "variant_id": 10, "quantity": 2 }] }
+  "items": [{ "variant_id": 10, "quantity": 2 }],
+  "document_type": "boleta",
+  "invoice": { "rut": "76.123.456-7", "business_name": "…", "activity": "giro", "address": "…", "commune": "…", "city": "…", "email": "…" } }
 ```
 → `201 { data: { order_number: "WEB-00001", access_token, payment_url, total } }`. Con retiro en tienda no se piden dirección, comuna ni región. Redirigir a `payment_url`.
+- **Boleta o factura:** `document_type` es `"boleta"` (por defecto si no se envía) o `"factura"`. Con `factura`, `invoice` es obligatorio y todos sus campos también, salvo `email` (opcional); el `rut` debe tener dígito verificador válido (módulo 11, con o sin puntos y guion; se guarda como `76.123.456-7`). Los errores llegan como `422 { errors: { "invoice.rut": [...] } }`, por campo. Con `boleta`, `invoice` se ignora. Los datos de facturación se guardan aparte de los de envío y la factura se emite a mano.
 - Generar **una** `idempotency_key` por intento de compra y reutilizarla al reintentar: no duplica la orden. Misma clave con otros datos → `409`.
 - Errores: `422 {message, item_errors?, errors?}` · `409` · `429` (10 por visitante cada 10 min) · `502` (Mercado Pago no respondió: reintentar con la misma clave) · `503` (pago sin configurar).
 - `payment_url` es `null` si, al repetir la clave, la orden ya no se puede pagar.
 
 ### `GET /checkout/{order_number}?access_token=`
-Para la página de resultado, con o sin cuenta. `{ data: { number, date, status, status_label, fulfillment_label, total, items_count, can_pay, items:[…], shipping:{method,cost,is_pickup} } }`. Sin datos de contacto ni dirección. `404` si el token no corresponde.
+Para la página de resultado, con o sin cuenta. `{ data: { number, date, status, document_type, status_label, fulfillment_label, total, items_count, can_pay, items:[…], shipping:{method,cost,is_pickup} } }`. Sin datos de contacto, dirección ni datos tributarios (solo `document_type`). `404` si el token no corresponde.
 
 ### `POST /checkout/{order_number}/pay?access_token=`
 `{ data: { payment_url } }` mientras `can_pay` (pendiente o rechazada y sin vencer); si no, `409`.
 
 ### Mis compras (requiere `X-Customer-Token`)
-- `GET /customers/orders?page=&per_page=` → `{ data:[{ number, date, status, status_label, fulfillment_label, total, items_count }], meta:{page, per_page, total, last_page} }`
-- `GET /customers/orders/{number}` → además `can_pay`, `items:[{ name, size, color, quantity, unit_price, total, product_slug, image }]`, `shipping:{method, cost, is_pickup, name, phone, address, commune, region, notes}`, `tracking:{carrier, number, url}|null`. `404` si no es del cliente.
+- `GET /customers/orders?page=&per_page=` → `{ data:[{ number, date, status, document_type, status_label, fulfillment_label, total, items_count }], meta:{page, per_page, total, last_page} }`
+- `GET /customers/orders/{number}` → además `can_pay`, `items:[{ name, size, color, quantity, unit_price, total, product_slug, image }]`, `shipping:{method, cost, is_pickup, name, phone, address, commune, region, notes}`, `tracking:{carrier, number, url}|null` e `invoice:{rut, business_name, activity, address, commune, city, email}|null` (solo con factura; únicamente la cuenta dueña la ve). `404` si no es del cliente.
 
 Solo salen órdenes del sitio compradas **con la sesión iniciada** (nunca se asocia por correo). Para pagar una pendiente desde «Mis compras» el sitio necesita el `access_token` que recibió al crearla (llega también en la vuelta de Mercado Pago).
 

@@ -18,6 +18,7 @@ class WebOrderPresenter
             'number' => $w->order->platform_order_id,
             'date' => $w->order->ordered_at?->toIso8601String(),
             'status' => $w->order->status,
+            'document_type' => $w->document_type,
             'status_label' => WebOrder::LABELS[$w->order->status] ?? $w->order->status,
             'fulfillment_label' => $w->fulfillmentLabel(),
             'total' => (int) $w->order->total,
@@ -43,6 +44,7 @@ class WebOrderPresenter
                 'name' => $w->contact_name, 'phone' => $w->contact_phone,
                 'address' => $w->address, 'commune' => $w->commune, 'region' => $w->region, 'notes' => $w->notes,
             ],
+            'invoice' => $w->invoiceData(),
             'tracking' => $w->tracking_number || $w->tracking_url
                 ? ['carrier' => $w->tracking_carrier, 'number' => $w->tracking_number, 'url' => $w->tracking_url] : null,
         ]);

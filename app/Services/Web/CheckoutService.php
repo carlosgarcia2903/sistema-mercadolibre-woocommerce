@@ -8,6 +8,7 @@ use App\Models\ProductVariant;
 use App\Models\ShippingMethod;
 use App\Models\WebOrder;
 use App\Services\Site\SiteCatalog;
+use App\Support\Rut;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -94,7 +95,7 @@ class CheckoutService
      */
     public function create(array $data, ?Customer $customer): WebOrder
     {
-        $hash = hash('sha256', json_encode([$data['customer'], $data['shipping'], $data['items'], $customer?->id]));
+        $hash = hash('sha256', json_encode([$data['customer'], $data['shipping'], $data['items'], $customer?->id, $data['document_type'] ?? 'boleta', $data['invoice'] ?? null]));
 
         if ($existing = WebOrder::with('order')->where('idempotency_key', $data['idempotency_key'])->first()) {
             return $this->repeated($existing, $hash);
@@ -116,8 +117,19 @@ class CheckoutService
 
         $clean = fn ($v) => ($t = trim(strip_tags((string) $v))) === '' ? null : $t;
 
+        $factura = ($data['document_type'] ?? 'boleta') === 'factura';
+        $invoice = $factura ? [
+            'invoice_rut' => Rut::format($data['invoice']['rut']),
+            'invoice_business_name' => $clean($data['invoice']['business_name']),
+            'invoice_activity' => $clean($data['invoice']['activity']),
+            'invoice_address' => $clean($data['invoice']['address']),
+            'invoice_commune' => $clean($data['invoice']['commune']),
+            'invoice_city' => $clean($data['invoice']['city']),
+            'invoice_email' => $clean($data['invoice']['email'] ?? ''),
+        ] : [];
+
         try {
-            return DB::transaction(function () use ($data, $customer, $quote, $method, $s, $hash, $clean) {
+            return DB::transaction(function () use ($data, $customer, $quote, $method, $s, $hash, $clean, $factura, $invoice) {
                 $order = Order::create([
                     'platform' => 'web', 'platform_order_id' => 'tmp-' . Str::uuid(), 'status' => WebOrder::PENDING,
                     'total' => $quote['total'], 'shipping_cost' => $method->sellerCost($s['region'] ?? null), 'sale_fees' => 0,
@@ -140,6 +152,8 @@ class CheckoutService
                     'commune' => $method->is_pickup ? null : $clean($s['commune'] ?? ''),
                     'region' => $method->is_pickup ? null : $clean($s['region'] ?? ''),
                     'notes' => $clean($s['notes'] ?? ''),
+                    'document_type' => $factura ? 'factura' : 'boleta',
+                    ...$invoice,
                     'expires_at' => now()->addHours((int) config('mercadopago.expire_hours')),
                 ]);
                 $order->update(['platform_order_id' => sprintf('WEB-%05d', $web->id)]);

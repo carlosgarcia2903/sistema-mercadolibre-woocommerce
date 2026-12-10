@@ -1124,3 +1124,9 @@ WHERE `platform` = 'woocommerce' AND `new_order_notified_at` IS NULL AND (`statu
 -- Fin. Verifica en phpMyAdmin que las tablas orders, sales, product_variants
 -- y ml_pdfs tengan todas las columnas nuevas (pack_id, color, platform, etc.)
 -- ============================================================================
+
+-- Lote 24: tipo de documento y datos de facturación en web_orders
+SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'web_orders' AND column_name = 'document_type');
+SET @sql := IF(@c = 0, "ALTER TABLE web_orders ADD COLUMN document_type VARCHAR(10) NOT NULL DEFAULT 'boleta' AFTER notes, ADD COLUMN invoice_rut VARCHAR(12) NULL, ADD COLUMN invoice_business_name VARCHAR(160) NULL, ADD COLUMN invoice_activity VARCHAR(160) NULL, ADD COLUMN invoice_address VARCHAR(200) NULL, ADD COLUMN invoice_commune VARCHAR(80) NULL, ADD COLUMN invoice_city VARCHAR(80) NULL, ADD COLUMN invoice_email VARCHAR(190) NULL", 'SELECT 1');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_10_120000_add_invoice_data_to_web_orders', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_10_120000_add_invoice_data_to_web_orders');

@@ -531,7 +531,7 @@ class WebStoreTest extends TestCase
 
         $list = $this->api('GET', '/customers/orders', [], $a)->assertOk()->json();
         $this->assertSame([$mine->platform_order_id], array_column($list['data'], 'number'));
-        $this->assertSame(['number', 'date', 'status', 'status_label', 'fulfillment_label', 'total', 'items_count'], array_keys($list['data'][0]));
+        $this->assertSame(['number', 'date', 'status', 'document_type', 'status_label', 'fulfillment_label', 'total', 'items_count'], array_keys($list['data'][0]));
         $this->assertSame(['Pagada', 'En preparación', 2, 1], [$list['data'][0]['status_label'], $list['data'][0]['fulfillment_label'], $list['data'][0]['items_count'], $list['meta']['total']]);
 
         $d = $this->api('GET', "/customers/orders/{$mine->platform_order_id}", [], $a)->assertOk()->json('data');
@@ -561,5 +561,106 @@ class WebStoreTest extends TestCase
         $this->patch("/sitio-web/envios/{$m->id}", ['name' => 'Regiones', 'price' => -1])->assertSessionHasErrors('price');
         $this->delete("/sitio-web/envios/{$m->id}")->assertSessionHas('success');
         $this->get('/sitio-web')->assertOk()->assertInertia(fn ($p) => $p->has('shipping', 1)->etc());
+    }
+
+    protected function invoice(array $over = []): array
+    {
+        return $over + [
+            'rut' => '76.123.456-K', 'business_name' => 'Textiles Sur SpA', 'activity' => 'Venta de ropa',
+            'address' => 'Av. Industrial 123', 'commune' => 'Maipú', 'city' => 'Santiago', 'email' => 'contabilidad@sur.cl',
+        ];
+    }
+
+    public function test_rut_check_digit_uses_modulo_11(): void
+    {
+        $this->assertSame('5', \App\Support\Rut::dv('12345678'));
+        $this->assertSame('1', \App\Support\Rut::dv('11111111'));
+        $this->assertSame('K', \App\Support\Rut::dv('6'));
+        $this->assertTrue(\App\Support\Rut::isValid('12.345.678-5'));
+        $this->assertTrue(\App\Support\Rut::isValid('12345678-5'));
+        $this->assertFalse(\App\Support\Rut::isValid('12.345.678-4'));
+        $this->assertFalse(\App\Support\Rut::isValid('abc'));
+        $this->assertSame('12.345.678-5', \App\Support\Rut::format('123456785'));
+    }
+
+    public function test_a_boleta_is_the_default_and_stores_no_invoice_data(): void
+    {
+        $order = $this->buy(['invoice' => $this->invoice(['rut' => '12.345.678-5'])]);
+        $web = $order->webOrder;
+
+        $this->assertSame('boleta', $web->document_type);
+        $this->assertNull($web->invoice_rut);
+        $this->assertNull($web->invoiceData());
+    }
+
+    public function test_a_factura_is_stored_apart_from_shipping_data_with_a_formatted_rut(): void
+    {
+        $order = $this->buy(['document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '123456785'])]);
+        $web = $order->webOrder;
+
+        $this->assertSame('factura', $web->document_type);
+        $this->assertSame('12.345.678-5', $web->invoice_rut);
+        $this->assertSame('Textiles Sur SpA', $web->invoice_business_name);
+        $this->assertSame('contabilidad@sur.cl', $web->invoice_email);
+        $this->assertSame('Calle 1', $web->address);                       // el envío no se mezcla
+        $this->assertSame(1, \App\Models\WebOrder::invoiceRequested()->count());
+    }
+
+    public function test_a_factura_requires_every_field_but_the_email_and_a_valid_rut(): void
+    {
+        $r = $this->api('POST', '/checkout', $this->payload(['document_type' => 'factura']))->assertStatus(422);
+        foreach (['invoice', 'invoice.rut', 'invoice.business_name', 'invoice.activity', 'invoice.address', 'invoice.commune', 'invoice.city'] as $f) {
+            $r->assertJsonValidationErrorFor($f);
+        }
+        $r->assertJsonMissingValidationErrors('invoice.email');
+
+        $this->api('POST', '/checkout', $this->payload(['document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '12.345.678-4'])]))
+            ->assertStatus(422)->assertJsonValidationErrorFor('invoice.rut');
+        $this->api('POST', '/checkout', $this->payload(['document_type' => 'factura', 'invoice' => $this->invoice(['email' => 'no-es-correo', 'rut' => '12.345.678-5'])]))
+            ->assertStatus(422)->assertJsonValidationErrorFor('invoice.email');
+        $this->api('POST', '/checkout', $this->payload(['document_type' => 'otro']))->assertStatus(422)->assertJsonValidationErrorFor('document_type');
+
+        $this->api('POST', '/checkout', $this->payload(['document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '12.345.678-5', 'email' => null])]))->assertCreated();
+        $this->assertSame(1, Order::where('platform', 'web')->count());
+    }
+
+    public function test_the_document_type_is_part_of_the_idempotency_check(): void
+    {
+        $key = 'misma-clave-1234';
+        $this->api('POST', '/checkout', $this->payload(['idempotency_key' => $key]))->assertCreated();
+        $this->api('POST', '/checkout', $this->payload(['idempotency_key' => $key, 'document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '12.345.678-5'])]))->assertStatus(409);
+    }
+
+    public function test_document_type_is_exposed_but_tax_data_only_to_the_owner_session(): void
+    {
+        $ana = \App\Models\Customer::create(['name' => 'Ana', 'email' => 'ana@correo.cl', 'password' => 'secreto-1234']);
+        $headers = ['X-Customer-Token' => app(CustomerAuth::class)->startSession($ana)['token']];
+        $order = $this->buy(['document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '12.345.678-5'])], $headers);
+        $web = $order->webOrder;
+
+        $public = $this->api('GET', "/checkout/{$order->platform_order_id}?access_token=" . $web->accessToken())->assertOk()->json('data');
+        $this->assertSame('factura', $public['document_type']);
+        $this->assertArrayNotHasKey('invoice', $public);
+        $this->assertStringNotContainsString('12.345.678-5', json_encode($public));
+
+        $mine = $this->api('GET', "/customers/orders/{$order->platform_order_id}", [], $headers)->assertOk()->json('data');
+        $this->assertSame('factura', $mine['document_type']);
+        $this->assertSame('Textiles Sur SpA', $mine['invoice']['business_name']);
+
+        $list = $this->api('GET', '/customers/orders', [], $headers)->assertOk()->json('data');
+        $this->assertSame('factura', $list[0]['document_type']);
+        $this->assertArrayNotHasKey('invoice', $list[0]);
+    }
+
+    public function test_the_admin_order_list_carries_the_invoice_data(): void
+    {
+        $this->actingAs(\App\Models\User::factory()->create(['is_admin' => true]));
+        $order = $this->buy(['document_type' => 'factura', 'invoice' => $this->invoice(['rut' => '12.345.678-5'])]);
+
+        $this->get('/orders?tab=web')->assertOk()->assertInertia(fn ($p) => $p
+            ->where('orders.data.0.web.document_type', 'factura')
+            ->where('orders.data.0.web.invoice_rut', '12.345.678-5')
+            ->where('orders.data.0.web.invoice_business_name', 'Textiles Sur SpA')
+            ->etc());
     }
 }

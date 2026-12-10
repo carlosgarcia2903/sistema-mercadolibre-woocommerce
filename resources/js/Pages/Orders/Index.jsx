@@ -242,6 +242,38 @@ function FulfillmentControl({ status, onChange, busy }) {
 }
 
 /** Pedido de la tienda online: contacto, entrega, pago y seguimiento. */
+function InvoiceBlock({ w }) {
+    const [copied, setCopied] = useState(false);
+    const lines = [
+        ['RUT', w.invoice_rut], ['Razón social', w.invoice_business_name], ['Giro', w.invoice_activity],
+        ['Dirección', w.invoice_address], ['Comuna', w.invoice_commune], ['Ciudad', w.invoice_city], ['Correo', w.invoice_email],
+    ].filter(([, v]) => v);
+    const copy = async () => {
+        const text = lines.map(([k, v]) => `${k}: ${v}`).join('\n');
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
+    return (
+        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-gray-800 dark:text-gray-100">
+            <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-xs font-bold tracking-wide">FACTURA</span>
+                <button type="button" onClick={copy} className="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-medium">{copied ? '¡Copiado!' : 'Copiar datos'}</button>
+            </div>
+            <p className="text-xs text-amber-700 dark:text-amber-300 mb-2">El cliente pidió factura. Se emite a mano; antes revisa que el pago no tenga ya un comprobante de Mercado Pago.</p>
+            <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                {lines.map(([k, v]) => (<div key={k} className="flex gap-2"><dt className="text-gray-500 w-24 shrink-0">{k}</dt><dd className="font-medium break-words">{v}</dd></div>))}
+            </dl>
+        </div>
+    );
+}
+
 function WebOrderBlock({ order, onSaved }) {
     const w = order.web;
     const [form, setForm] = useState({ tracking_carrier: w.tracking_carrier || '', tracking_number: w.tracking_number || '', tracking_url: w.tracking_url || '' });
@@ -264,6 +296,7 @@ function WebOrderBlock({ order, onSaved }) {
                     <button type="button" disabled={saving} onClick={() => save({ review_resolved: true })} className="underline font-semibold">Marcar como revisado</button>
                 </div>
             )}
+            {w.document_type === 'factura' && <InvoiceBlock w={w} />}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm text-gray-700 dark:text-gray-200">
                 <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
                     <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Contacto</p>

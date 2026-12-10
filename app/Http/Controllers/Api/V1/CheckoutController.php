@@ -10,6 +10,7 @@ use App\Services\Web\CheckoutException;
 use App\Services\Web\CheckoutService;
 use App\Services\Web\MercadoPago;
 use App\Services\Web\WebOrderPresenter;
+use App\Support\Rut;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,7 +62,23 @@ class CheckoutController extends Controller
         if (is_string($request->input('customer.email'))) {
             $request->merge(['customer' => ['email' => Str::lower(trim($request->input('customer.email')))] + (array) $request->input('customer')]);
         }
+        $request->merge(['document_type' => $request->input('document_type') ?: 'boleta']);
+        $factura = $request->input('document_type') === 'factura';
+        $required = $factura ? ['required'] : ['nullable'];
         $data = $request->validate($this->itemRules() + [
+            'document_type' => ['required', 'in:boleta,factura'],
+            'invoice' => $factura ? ['required', 'array'] : ['nullable', 'array'],
+            'invoice.rut' => [...$required, 'string', 'max:20', function ($attr, $value, $fail) use ($factura) {
+                if ($factura && !Rut::isValid($value)) {
+                    $fail('Escribe un RUT válido (con dígito verificador).');
+                }
+            }],
+            'invoice.business_name' => [...$required, 'string', 'max:160'],
+            'invoice.activity' => [...$required, 'string', 'max:160'],
+            'invoice.address' => [...$required, 'string', 'max:200'],
+            'invoice.commune' => [...$required, 'string', 'max:80'],
+            'invoice.city' => [...$required, 'string', 'max:80'],
+            'invoice.email' => ['nullable', 'email', 'max:190'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
             'customer.name' => ['required', 'string', 'max:120'],
             'customer.email' => ['required', 'email', 'max:190'],
@@ -73,7 +90,7 @@ class CheckoutController extends Controller
             'shipping.notes' => ['nullable', 'string', 'max:500'],
         ], [
             'required' => 'Este campo es obligatorio.', 'email' => 'Escribe un correo válido.',
-            'customer.phone.regex' => 'Escribe un teléfono válido.', 'max' => 'Es demasiado largo.',
+            'customer.phone.regex' => 'Escribe un teléfono válido.', 'in' => 'Elige boleta o factura.', 'max' => 'Es demasiado largo.',
         ]);
 
         // Con token de cliente inválido no se compra «como invitado» sin avisar: la compra no quedaría en su historial.

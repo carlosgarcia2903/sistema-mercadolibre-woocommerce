@@ -24,10 +24,32 @@ class WebOrder extends Model
 
     protected $guarded = ['id'];
 
+    const INVOICE_FIELDS = ['rut', 'business_name', 'activity', 'address', 'commune', 'city', 'email'];
+
     protected $casts = [
         'is_pickup' => 'boolean', 'shipping_charged' => 'integer',
         'expires_at' => 'datetime', 'paid_at' => 'datetime', 'paid_notified_at' => 'datetime', 'dispatch_notified_at' => 'datetime',
     ];
+
+    public function isInvoice(): bool
+    {
+        return $this->document_type === 'factura';
+    }
+
+    /** Datos de facturación (solo órdenes con factura), separados de los de envío. */
+    public function invoiceData(): ?array
+    {
+        if (!$this->isInvoice()) {
+            return null;
+        }
+
+        return collect(self::INVOICE_FIELDS)->mapWithKeys(fn ($f) => [$f => $this->{'invoice_' . $f}])->all();
+    }
+
+    public function scopeInvoiceRequested($q)
+    {
+        return $q->where('document_type', 'factura');
+    }
 
     public function order()
     {
