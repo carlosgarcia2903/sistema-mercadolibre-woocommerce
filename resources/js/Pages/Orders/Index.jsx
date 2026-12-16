@@ -158,6 +158,20 @@ function toSpanishOrderStatus(status) {
 const orderStatusLabel = (status, tab) =>
     tab === 'falabella' && status === 'pending' ? 'Por confirmar' : toSpanishOrderStatus(status);
 
+// Colores de los estados de Falabella: cada etapa del envío se distingue de un vistazo.
+const FALABELLA_STATUS_STYLES = {
+    pending: 'bg-amber-100 text-amber-800 ring-amber-300 dark:bg-amber-900/30 dark:text-amber-200 dark:ring-amber-700',
+    ready_to_ship: 'bg-sky-100 text-sky-800 ring-sky-300 dark:bg-sky-900/30 dark:text-sky-200 dark:ring-sky-700',
+    shipped: 'bg-violet-100 text-violet-800 ring-violet-300 dark:bg-violet-900/30 dark:text-violet-200 dark:ring-violet-700',
+    delivered: 'bg-emerald-100 text-emerald-800 ring-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-200 dark:ring-emerald-700',
+    canceled: 'bg-red-100 text-red-800 ring-red-300 dark:bg-red-900/30 dark:text-red-200 dark:ring-red-700',
+    cancelled: 'bg-red-100 text-red-800 ring-red-300 dark:bg-red-900/30 dark:text-red-200 dark:ring-red-700',
+    returned: 'bg-orange-100 text-orange-800 ring-orange-300 dark:bg-orange-900/30 dark:text-orange-200 dark:ring-orange-700',
+    failed_delivery: 'bg-orange-100 text-orange-800 ring-orange-300 dark:bg-orange-900/30 dark:text-orange-200 dark:ring-orange-700',
+};
+const falabellaStatusClass = (status) =>
+    FALABELLA_STATUS_STYLES[(status || '').toLowerCase()] || 'bg-gray-100 text-gray-700 ring-gray-300 dark:bg-slate-800 dark:text-gray-300 dark:ring-slate-600';
+
 function SpinnerIcon({ className = 'h-3.5 w-3.5' }) {
     return (
         <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
@@ -762,7 +776,9 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             </td>
                                             <td className="py-2.5 px-4 text-gray-700 dark:text-gray-200">{o.customer_name || '-'}</td>
                                             <td className="py-2.5 px-4 text-gray-600 dark:text-gray-300">
-                                                <span className={CANCELLED.includes((o.status || '').toLowerCase()) ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{orderStatusLabel(o.status, tab)}</span>
+                                                {tab === 'falabella'
+                                                    ? <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${falabellaStatusClass(o.status)}`}>{orderStatusLabel(o.status, tab)}</span>
+                                                    : <span className={CANCELLED.includes((o.status || '').toLowerCase()) ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{orderStatusLabel(o.status, tab)}</span>}
                                                 {(o.claims || []).length > 0 && (
                                                     <div className="mt-1 flex flex-col items-start gap-1">
                                                         {o.claims.map((c) => <ClaimBadge key={c.id} claim={c} />)}
