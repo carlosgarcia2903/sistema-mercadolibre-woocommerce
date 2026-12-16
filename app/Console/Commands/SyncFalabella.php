@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Storage;
 
 class SyncFalabella extends Command
 {
+    protected const FINAL_STATUSES = ['delivered', 'canceled', 'cancelled', 'returned', 'failed', 'closed'];
+
     protected $signature = 'sync:falabella {--offset=0} {--limit=100} {--after= : ISO8601 date to fetch orders from}';
     protected $description = 'Sync orders and shipping labels from Falabella Seller Center';
 
@@ -52,7 +54,7 @@ class SyncFalabella extends Command
                 }
 
                 $orderedAt = isset($o['CreatedAt']) ? $this->parseDate($o['CreatedAt']) : null;
-                if ($orderedAt && $orderedAt->lt($afterDate)) {
+                if ($orderedAt && $orderedAt->lt($afterDate) && !$this->isOpenKnownOrder($orderId, $orderedAt)) {
                     continue;
                 }
 
@@ -239,6 +241,22 @@ class SyncFalabella extends Command
 
         $this->info('Falabella sync complete.');
         return Command::SUCCESS;
+    }
+
+    /**
+     * Las órdenes ya conocidas que aún no terminan (no entregadas, canceladas ni devueltas) se siguen
+     * refrescando aunque sean más antiguas que la ventana del sync, para que no queden con un estado viejo.
+     * Tope de 90 días: una orden que Falabella nunca cierra no se consulta para siempre.
+     */
+    protected function isOpenKnownOrder(string $orderId, Carbon $orderedAt): bool
+    {
+        if ($orderedAt->lt(now()->subDays(90))) {
+            return false;
+        }
+
+        $status = Order::where('platform', 'falabella')->where('platform_order_id', $orderId)->value('status');
+
+        return $status !== null && !in_array(strtolower($status), self::FINAL_STATUSES, true);
     }
 
     /**
