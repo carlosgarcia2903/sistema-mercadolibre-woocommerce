@@ -218,7 +218,7 @@ class SyncFalabella extends Command
         } while (!empty($orders) && count($orders) === $limit);
 
         foreach ($porConfirmar as $order) {
-            $res = $fb->confirmOrder($order);
+            $res = $fb->confirmOrder($order, 'auto');
             $this->{$res['ok'] ? 'info' : 'error'}($res['ok']
                 ? "Orden {$order->platform_order_id} confirmada automáticamente."
                 : "No se pudo confirmar {$order->platform_order_id}: {$res['error']}");

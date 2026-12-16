@@ -779,6 +779,11 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                                 {tab === 'falabella'
                                                     ? <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${falabellaStatusClass(o.status)}`}>{orderStatusLabel(o.status, tab)}</span>
                                                     : <span className={CANCELLED.includes((o.status || '').toLowerCase()) ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{orderStatusLabel(o.status, tab)}</span>}
+                                                {tab === 'falabella' && o.confirmed_at && (
+                                                    <div className="mt-1 text-[11px] font-medium text-sky-700 dark:text-sky-300" title={`Confirmada el ${new Date(o.confirmed_at.replace(' ', 'T')).toLocaleString('es-CL')}`}>
+                                                        ✓ {o.confirmed_via === 'auto' ? 'Confirmada automáticamente' : 'Confirmada desde el sistema'}
+                                                    </div>
+                                                )}
                                                 {(o.claims || []).length > 0 && (
                                                     <div className="mt-1 flex flex-col items-start gap-1">
                                                         {o.claims.map((c) => <ClaimBadge key={c.id} claim={c} />)}

@@ -1130,3 +1130,9 @@ SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 
 SET @sql := IF(@c = 0, "ALTER TABLE web_orders ADD COLUMN document_type VARCHAR(10) NOT NULL DEFAULT 'boleta' AFTER notes, ADD COLUMN invoice_rut VARCHAR(12) NULL, ADD COLUMN invoice_business_name VARCHAR(160) NULL, ADD COLUMN invoice_activity VARCHAR(160) NULL, ADD COLUMN invoice_address VARCHAR(200) NULL, ADD COLUMN invoice_commune VARCHAR(80) NULL, ADD COLUMN invoice_city VARCHAR(80) NULL, ADD COLUMN invoice_email VARCHAR(190) NULL", 'SELECT 1');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 INSERT INTO migrations (migration, batch) SELECT '2026_12_10_120000_add_invoice_data_to_web_orders', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_10_120000_add_invoice_data_to_web_orders');
+
+-- Lote 25: confirmación de órdenes Falabella (quién y cuándo)
+SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'confirmed_at');
+SET @sql := IF(@c = 0, "ALTER TABLE orders ADD COLUMN confirmed_at TIMESTAMP NULL AFTER fulfillment_updated_at, ADD COLUMN confirmed_via VARCHAR(10) NULL AFTER confirmed_at", 'SELECT 1');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_17_120000_add_confirmation_to_orders', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_17_120000_add_confirmation_to_orders');

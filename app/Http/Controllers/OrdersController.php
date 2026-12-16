@@ -173,6 +173,8 @@ class OrdersController extends Controller
                         'claims'                 => [],
                         'fulfillment_status'     => $order->fulfillment_status ?? 'pending',
                         'fulfillment_updated_at' => optional($order->fulfillment_updated_at)->toDateTimeString(),
+                        'confirmed_at'           => optional($order->confirmed_at)->toDateTimeString(),
+                        'confirmed_via'          => $order->confirmed_via,
                         'total'                  => $order->total,
                         'sale_fees'              => $isMarketplace ? (float) $order->sale_fees : 0,
                         'shipping_cost'          => $isMarketplace ? (float) $order->shipping_cost : 0,

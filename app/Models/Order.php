@@ -13,6 +13,8 @@ class Order extends Model
         'status',
         'fulfillment_status',
         'fulfillment_updated_at',
+        'confirmed_at',
+        'confirmed_via',
         'total',
         'shipping_cost',
         'sale_fees',
@@ -28,6 +30,7 @@ class Order extends Model
     protected $casts = [
         'ordered_at' => 'datetime',
         'fulfillment_updated_at' => 'datetime',
+        'confirmed_at' => 'datetime',
         'raw_json' => 'array',
     ];
 

@@ -371,7 +371,7 @@ class FalabellaService
      *
      * @return array{ok:bool,status:int,error:?string}
      */
-    public function confirmOrder(\App\Models\Order $order): array
+    public function confirmOrder(\App\Models\Order $order, string $via = 'manual'): array
     {
         try {
             $items = $this->getOrderItems($order->platform_order_id);
@@ -398,7 +398,7 @@ class FalabellaService
             return ['ok' => false, 'status' => 422, 'error' => 'Falabella rechazó la confirmación: ' . $result['message'] . ' No se cambió nada; puedes confirmarla en el panel de Falabella.'];
         }
 
-        $order->update(['status' => 'ready_to_ship']);
+        $order->update(['status' => 'ready_to_ship', 'confirmed_at' => now(), 'confirmed_via' => $via]);
 
         return ['ok' => true, 'status' => 200, 'error' => null];
     }
