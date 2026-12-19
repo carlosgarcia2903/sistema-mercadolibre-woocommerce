@@ -172,6 +172,20 @@ const FALABELLA_STATUS_STYLES = {
 const falabellaStatusClass = (status) =>
     FALABELLA_STATUS_STYLES[(status || '').toLowerCase()] || 'bg-gray-100 text-gray-700 ring-gray-300 dark:bg-slate-800 dark:text-gray-300 dark:ring-slate-600';
 
+function ShippingMethodChip({ method }) {
+    const seller = method.mode === 'seller';
+    return (
+        <div className="mt-1">
+            <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${seller
+                ? 'bg-fuchsia-100 text-fuchsia-800 ring-fuchsia-300 dark:bg-fuchsia-900/30 dark:text-fuchsia-200 dark:ring-fuchsia-700'
+                : 'bg-slate-100 text-slate-700 ring-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600'}`}>
+                {method.label}
+            </span>
+            {method.detail && <span className="ml-1 text-[11px] text-gray-400">{method.detail}</span>}
+        </div>
+    );
+}
+
 function SpinnerIcon({ className = 'h-3.5 w-3.5' }) {
     return (
         <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
@@ -765,6 +779,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                         >
                                             <td className="py-2.5 px-5">
                                                 <span className="font-mono text-gray-700 dark:text-gray-300">{o.platform_order_id}</span>
+                                                {tab === 'falabella' && o.shipping_method && <ShippingMethodChip method={o.shipping_method} />}
                                                 {o.is_pack && (
                                                     <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 font-medium">
                                                         Pack {o.order_ids?.length ?? ''}

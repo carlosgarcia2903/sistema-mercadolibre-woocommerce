@@ -173,6 +173,7 @@ class OrdersController extends Controller
                         'claims'                 => [],
                         'fulfillment_status'     => $order->fulfillment_status ?? 'pending',
                         'fulfillment_updated_at' => optional($order->fulfillment_updated_at)->toDateTimeString(),
+                        'shipping_method'        => $order->platform === 'falabella' ? \App\Support\FalabellaShipping::describe($order->raw_json) : null,
                         'confirmed_at'           => optional($order->confirmed_at)->toDateTimeString(),
                         'confirmed_via'          => $order->confirmed_via,
                         'total'                  => $order->total,
