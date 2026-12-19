@@ -118,7 +118,8 @@ class WebpayTest extends TestCase
         [$order, $tx, $res] = $this->buy(['items' => [['quantity' => 2]]]);
 
         $this->assertSame('webpay', $res->json('data.payment_method'));
-        $this->assertSame(route('webpay.pay', ['token' => $tx->token]), $res->json('data.payment_url'));
+        $this->assertSame('https://webpay3gint.transbank.cl/webpayserver/initTransaction', $res->json('data.payment_url'));
+        $this->assertSame($tx->token, $res->json('data.payment_token'));      // el sitio lo envía por POST como token_ws
         $this->assertSame('WEB-00001', $tx->buy_order);
         $this->assertSame(23000, $tx->amount);                      // 2 × 10.000 + 3.000 de envío, calculado aquí
         $this->assertSame('webpay', $order->webOrder->payment_gateway);
@@ -129,15 +130,6 @@ class WebpayTest extends TestCase
         $this->assertSame('597055555532', $create['headers']['Tbk-Api-Key-Id'][0]);
         $this->assertSame('secreto-de-prueba', $create['headers']['Tbk-Api-Key-Secret'][0]);
         $this->assertSame(['buy_order' => 'WEB-00001', 'session_id' => 'WEB-00001', 'amount' => 23000, 'return_url' => 'https://sistema.test/webpay/return'], $create['body']);
-    }
-
-    public function test_the_redirect_page_posts_the_token_to_webpay(): void
-    {
-        [, $tx] = $this->buy();
-
-        $this->get(route('webpay.pay', ['token' => $tx->token]))->assertOk()
-            ->assertSee('action="https://webpay3gint.transbank.cl/webpayserver/initTransaction"', false)
-            ->assertSee('name="token_ws" value="' . $tx->token . '"', false);
     }
 
     public function test_an_approved_payment_is_committed_with_transbank_and_marks_the_order_paid(): void
@@ -262,6 +254,7 @@ class WebpayTest extends TestCase
         $this->api('POST', "/checkout/{$order->platform_order_id}/pay?access_token=" . $order->webOrder->accessToken(), ['payment_method' => 'webpay'])->assertOk();
         $second = $order->webOrder->webpayTransactions()->latest('id')->first();
         $this->assertSame('WEB-00001-2', $second->buy_order);
+        $this->assertNotSame($first->token, $second->token);
 
         $this->commit[$second->token] = $this->approved($second);
         $this->back(['token_ws' => $second->token]);

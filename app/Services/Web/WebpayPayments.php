@@ -15,8 +15,13 @@ class WebpayPayments
     {
     }
 
-    /** Crea un intento nuevo (cada uno con su token, que vive pocos minutos) y devuelve la página que lleva al cliente a Webpay. */
-    public function start(WebOrder $web): string
+    /**
+     * Crea un intento nuevo (cada uno con su token, que vive pocos minutos). El navegador debe enviar el token por POST
+     * (campo `token_ws`) a la dirección de Transbank.
+     *
+     * @return array{url: string, token: string}
+     */
+    public function start(WebOrder $web): array
     {
         $order = $web->order;
         $attempt = $web->webpayTransactions()->count() + 1;
@@ -33,7 +38,7 @@ class WebpayPayments
         ]);
         $web->update(['payment_gateway' => 'webpay']);
 
-        return route('webpay.pay', ['token' => $tx->token]);
+        return ['url' => $tx->url, 'token' => $tx->token];
     }
 
     /**

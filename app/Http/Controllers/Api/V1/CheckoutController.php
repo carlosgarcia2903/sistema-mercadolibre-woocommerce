@@ -117,12 +117,12 @@ class CheckoutController extends Controller
 
         return $this->guard(function () use ($data, $customer, $method) {
             $web = $this->checkout->create($data, $customer);
-            $url = $web->canPay() ? $this->checkout->paymentUrl($web, $method) : null;
+            $payment = $web->canPay() ? $this->checkout->payment($web, $method) : null;
 
             return $this->json(['data' => [
                 'order_number' => $web->order->platform_order_id, 'access_token' => $web->accessToken(),
-                'payment_url' => $url, 'payment_method' => $method, 'total' => (int) $web->order->total,
-            ]], 201);
+                'payment_url' => $payment['url'] ?? null, 'payment_method' => $method, 'total' => (int) $web->order->total,
+            ] + (isset($payment['token']) ? ['payment_token' => $payment['token']] : [])], 201);
         });
     }
 
@@ -141,7 +141,11 @@ class CheckoutController extends Controller
         $request->validate(['payment_method' => ['nullable', 'in:mercadopago,webpay']]);
         $method = $this->resolveMethod($request->input('payment_method'));
 
-        return $this->guard(fn () => $this->json(['data' => ['payment_url' => $this->checkout->paymentUrl($web, $method), 'payment_method' => $method]]));
+        return $this->guard(function () use ($web, $method) {
+            $payment = $this->checkout->payment($web, $method);
+
+            return $this->json(['data' => ['payment_url' => $payment['url'], 'payment_method' => $method] + (isset($payment['token']) ? ['payment_token' => $payment['token']] : [])]);
+        });
     }
 
     /** El número es correlativo: sin la clave correcta la respuesta es la misma que si no existiera. */

@@ -8,23 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Las dos páginas públicas del pago con Webpay Plus: la que lleva al cliente al formulario de Transbank
- * y la que recibe su vuelta. No hay sesión ni login: todo se resuelve por el token de Transbank, que solo
- * existe si lo creamos nosotros, y el pago se confirma contra la API de Transbank, no con lo que traiga el navegador.
+ * Página pública que recibe al cliente cuando vuelve de Webpay Plus. No hay sesión ni login: todo se resuelve
+ * por el token de Transbank, que solo existe si lo creamos nosotros, y el pago se confirma contra la API de
+ * Transbank, no con lo que traiga el navegador.
  */
 class WebpayController extends Controller
 {
-    /** Webpay exige entrar con un formulario POST (token_ws); el sitio solo redirige (GET) hasta aquí. */
-    public function pay(string $token)
-    {
-        $tx = WebpayTransaction::where('token', $token)->first();
-        if (!$tx || !$tx->formIsFresh()) {
-            return $this->backToSite($tx);
-        }
-
-        return response()->view('webpay.redirect', ['url' => $tx->url, 'token' => $tx->token])->header('Cache-Control', 'no-store');
-    }
-
     /**
      * Vuelta desde Webpay. Según lo ocurrido llegan: token_ws (pagó o fue rechazado), TBK_TOKEN (anuló),
      * ambos (error en el formulario) o solo TBK_ORDEN_COMPRA y TBK_ID_SESION (venció el tiempo).

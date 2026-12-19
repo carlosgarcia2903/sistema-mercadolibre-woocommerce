@@ -169,19 +169,22 @@ class CheckoutService
     }
 
     /**
-     * Dirección a la que se envía al cliente para pagar. Con Mercado Pago se reutiliza la preferencia vigente;
-     * con Webpay cada intento es nuevo (el token vive pocos minutos).
+     * A dónde enviar al cliente para pagar. Con Mercado Pago es una dirección (se reutiliza la preferencia vigente);
+     * con Webpay cada intento es nuevo (el token vive pocos minutos) y además de la dirección va el token,
+     * que el navegador debe enviar por POST.
+     *
+     * @return array{url: string, token?: string}
      */
-    public function paymentUrl(WebOrder $web, string $method = 'mercadopago'): string
+    public function payment(WebOrder $web, string $method = 'mercadopago'): array
     {
         if ($method === 'webpay') {
             return $this->webpay->start($web);
         }
         if ($web->payment_url && $web->payment_gateway !== 'webpay') {
-            return $web->payment_url;
+            return ['url' => $web->payment_url];
         }
 
-        return $this->preparePayment($web);
+        return ['url' => $this->preparePayment($web)];
     }
 
     /** Crea una preferencia de pago nueva en Mercado Pago y la deja en la orden. */
