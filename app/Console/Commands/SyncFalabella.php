@@ -206,6 +206,7 @@ class SyncFalabella extends Command
                         'order_id' => $orderId,
                         'customer' => $order->customer_name,
                         'status'   => $status,
+                        'shipping' => \App\Support\FalabellaShipping::describe($order->raw_json),
                         'pdf_path' => $pdfPath,
                         'items'    => $itemsParaCorreo,
                         'total'    => $total,

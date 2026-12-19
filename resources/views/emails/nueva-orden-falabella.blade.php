@@ -42,6 +42,11 @@
                     &nbsp;|&nbsp;
                     <strong>Estado:</strong> {{ $orden['status'] ?? '-' }}
                 </p>
+                @if (!empty($orden['shipping']))
+                    <p style="margin:0 0 8px; font-size:13px; color:#555;">
+                        <strong>Tipo de envío:</strong> {{ $orden['shipping']['label'] }}@if (!empty($orden['shipping']['detail'])) · {{ $orden['shipping']['detail'] }}@endif
+                    </p>
+                @endif
 
                 <table>
                     <thead>
