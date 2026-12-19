@@ -194,7 +194,7 @@ class OrdersController extends Controller
                         'web'                    => $order->webOrder ? $order->webOrder->only([
                             'contact_name', 'contact_email', 'contact_phone', 'shipping_method_name', 'is_pickup', 'shipping_charged',
                             'address', 'commune', 'region', 'notes', 'tracking_carrier', 'tracking_number', 'tracking_url',
-                            'mp_payment_id', 'payment_status', 'payment_detail', 'review_note',
+                            'mp_payment_id', 'payment_gateway', 'payment_status', 'payment_detail', 'review_note',
                             'document_type', 'invoice_rut', 'invoice_business_name', 'invoice_activity', 'invoice_address',
                             'invoice_commune', 'invoice_city', 'invoice_email',
                         ]) : null,

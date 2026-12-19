@@ -120,7 +120,7 @@ class WebStoreTest extends TestCase
             'total' => 1, 'items' => [['variant_id' => $this->variant->id, 'quantity' => 3, 'price' => 1, 'unit_price' => 1]], 'shipping' => ['cost' => 0, 'price' => 0],
         ]))->assertCreated();
 
-        $this->assertSame(['order_number', 'access_token', 'payment_url', 'total'], array_keys($r->json('data')));
+        $this->assertSame(['order_number', 'access_token', 'payment_url', 'payment_method', 'total'], array_keys($r->json('data')));
         $this->assertSame(33000, $r->json('data.total'));                        // 3 × 10.000 (precio normal, no mayorista) + 3.000
         $order = Order::first();
         $this->assertMatchesRegularExpression('/^WEB-\d{5}$/', $order->platform_order_id);

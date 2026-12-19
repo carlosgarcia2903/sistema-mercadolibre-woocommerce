@@ -5,21 +5,23 @@ namespace App\Console\Commands;
 use App\Models\WebOrder;
 use App\Services\Web\MercadoPago;
 use App\Services\Web\PaymentProcessor;
+use App\Services\Web\Webpay;
+use App\Services\Web\WebpayPayments;
 use Illuminate\Console\Command;
 
 class ReconcileWebOrders extends Command
 {
     protected $signature = 'web:reconcile {--paid : revisar también reembolsos y contracargos de órdenes pagadas (90 días)}';
 
-    protected $description = 'Concilia las órdenes del sitio con Mercado Pago y expira las que no se pagaron';
+    protected $description = 'Concilia las órdenes del sitio con Mercado Pago y Webpay y expira las que no se pagaron';
 
     // Un pago en curso (p. ej. en efectivo) puede tardar días: no se expira antes de este plazo.
     const OPEN_PAYMENT_DAYS = 7;
 
-    public function handle(MercadoPago $mp, PaymentProcessor $payments): int
+    public function handle(MercadoPago $mp, PaymentProcessor $payments, Webpay $webpay, WebpayPayments $webpayPayments): int
     {
-        if (!$mp->configured()) {
-            $this->warn('Mercado Pago no está configurado (MERCADOPAGO_ACCESS_TOKEN).');
+        if (!$mp->configured() && !$webpay->configured()) {
+            $this->warn('No hay pasarela configurada (MERCADOPAGO_ACCESS_TOKEN o WEBPAY_COMMERCE_CODE).');
 
             return self::SUCCESS;
         }
@@ -29,8 +31,13 @@ class ReconcileWebOrders extends Command
 
         foreach ($open as $web) {
             try {
-                foreach ($mp->paymentsFor($web->order->platform_order_id) as $payment) {
-                    $payments->apply($payment);
+                if ($mp->configured()) {
+                    foreach ($mp->paymentsFor($web->order->platform_order_id) as $payment) {
+                        $payments->apply($payment);
+                    }
+                }
+                if ($webpay->configured()) {
+                    $webpayPayments->reconcile($web);
                 }
             } catch (\Throwable $e) {
                 // Sin saber si se pagó, no se expira.
@@ -47,7 +54,7 @@ class ReconcileWebOrders extends Command
             }
         }
 
-        if ($this->option('paid')) {
+        if ($this->option('paid') && $mp->configured()) {
             $paid = WebOrder::with('order')->whereNotNull('mp_payment_id')->where('paid_at', '>=', now()->subDays(90))
                 ->whereHas('order', fn ($q) => $q->where('status', WebOrder::PAID))->get();
             foreach ($paid as $web) {

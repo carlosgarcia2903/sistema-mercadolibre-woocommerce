@@ -337,8 +337,10 @@ function WebOrderBlock({ order, onSaved }) {
                     {w.notes && <p className="italic mt-1">{w.notes}</p>}
                 </div>
                 <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
-                    <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Pago (Mercado Pago)</p>
-                    <p>{w.mp_payment_id ? `Pago #${w.mp_payment_id}` : 'Sin pago registrado'}</p>
+                    <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Pago ({w.payment_gateway === 'webpay' ? 'Webpay Plus' : 'Mercado Pago'})</p>
+                    <p>{w.payment_gateway === 'webpay'
+                        ? (w.payment_status === 'authorized' ? 'Pago aprobado' : 'Sin pago aprobado')
+                        : (w.mp_payment_id ? `Pago #${w.mp_payment_id}` : 'Sin pago registrado')}</p>
                     <p>{w.payment_status}{w.payment_detail ? ` · ${w.payment_detail}` : ''}</p>
                 </div>
             </div>

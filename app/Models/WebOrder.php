@@ -56,6 +56,11 @@ class WebOrder extends Model
         return $this->belongsTo(Order::class);
     }
 
+    public function webpayTransactions()
+    {
+        return $this->hasMany(WebpayTransaction::class);
+    }
+
     /** Se calcula (no se guarda): sirve para repetir la respuesta de un reintento y para los correos. */
     public function accessToken(): string
     {

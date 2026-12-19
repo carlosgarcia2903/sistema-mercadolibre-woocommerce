@@ -46,6 +46,7 @@ Route::prefix('v1')
     ->middleware(['site.token', 'throttle:customers'])
     ->group(function () {
         Route::get('/shipping-methods', [CheckoutController::class, 'shippingMethods']);
+        Route::get('/payment-methods', [CheckoutController::class, 'paymentMethods']);
         Route::post('/checkout/quote', [CheckoutController::class, 'quote']);
         Route::post('/checkout', [CheckoutController::class, 'store']);
         Route::get('/checkout/{number}', [CheckoutController::class, 'show']);

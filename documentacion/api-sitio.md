@@ -237,6 +237,11 @@ Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_T
 > Un método con **tarifa por región** (p. ej. Blue Express) solo aparece cuando se envía `region`, y su `price` es la tarifa de esa región para el tramo de peso configurado (`free_from` sigue aplicando si se define). Sin tarifa en esa región, no se lista. En `/checkout/quote` y `/checkout`, elegir un método así sin región da error de envío.
 `{ data: [{ id, name, description, price, base_price, free_from, is_pickup, regions, communes }] }`. Con `region`/`commune` solo vienen los que llegan ahí (el retiro siempre). Con `subtotal`, `price` ya considera el envío gratis. Los nombres se comparan sin tildes ni mayúsculas con los escritos en el panel. Sin métodos activos no se puede comprar.
 
+### `GET /payment-methods`
+`{ data: [{ id, name, description }] }` con las formas de pago que están configuradas ahora (`mercadopago`, `webpay`); la primera es la predeterminada. Úsala para mostrar el selector del checkout: si solo hay una, no hace falta elegir.
+
+**Pago con Webpay Plus:** `payment_url` apunta a una página del sistema (`/webpay/pay/{token}`) que lleva al cliente a Transbank; no hay que hacer nada distinto, basta redirigir (`GET`) a esa dirección igual que con Mercado Pago. Al terminar (pagó, anuló o venció el tiempo) el cliente vuelve al sistema (`/webpay/return`), que confirma el pago con Transbank y lo redirige a `{SITE_PUBLIC_URL}/checkout/resultado?order=WEB-…&token=…`, la misma página de resultado de siempre. Si anuló o venció, la orden sigue `pending_payment` y `can_pay` es `true`: se puede reintentar con `POST /checkout/{n}/pay` (con `payment_method` si quiere cambiar de pasarela).
+
 ### `POST /checkout/quote`
 `{ items:[{variant_id, quantity}], shipping_method_id?, region?, commune? }` → `200 { data: { lines:[{variant_id, product_slug, name, size, color, quantity, unit_price, total, image}], subtotal, shipping:{method_id,name,cost,is_pickup}|null, total, errors:[{variant_id?|field?, code, message}] } }`. Responde 200 aunque haya `errors` (`unavailable`, `stock`, `quantity`, `shipping`); las líneas con error no se suman. Hasta 30 ítems, 20 unidades cada uno.
 
@@ -249,7 +254,7 @@ Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_T
   "document_type": "boleta",
   "invoice": { "rut": "76.123.456-7", "business_name": "…", "activity": "giro", "address": "…", "commune": "…", "city": "…", "email": "…" } }
 ```
-→ `201 { data: { order_number: "WEB-00001", access_token, payment_url, total } }`. Con retiro en tienda no se piden dirección, comuna ni región. Redirigir a `payment_url`.
+→ `201 { data: { order_number: "WEB-00001", access_token, payment_url, payment_method, total } }`. Acepta `payment_method` (`mercadopago` | `webpay`); sin él se usa la primera de `GET /payment-methods`. `422` si la elegida no está disponible y `503` si no hay ninguna configurada. Con retiro en tienda no se piden dirección, comuna ni región. Redirigir a `payment_url`.
 - **Boleta o factura:** `document_type` es `"boleta"` (por defecto si no se envía) o `"factura"`. Con `factura`, `invoice` es obligatorio y todos sus campos también, salvo `email` (opcional); el `rut` debe tener dígito verificador válido (módulo 11, con o sin puntos y guion; se guarda como `76.123.456-7`). Los errores llegan como `422 { errors: { "invoice.rut": [...] } }`, por campo. Con `boleta`, `invoice` se ignora. Los datos de facturación se guardan aparte de los de envío y la factura se emite a mano.
 - Generar **una** `idempotency_key` por intento de compra y reutilizarla al reintentar: no duplica la orden. Misma clave con otros datos → `409`.
 - Errores: `422 {message, item_errors?, errors?}` · `409` · `429` (10 por visitante cada 10 min) · `502` (Mercado Pago no respondió: reintentar con la misma clave) · `503` (pago sin configurar).
@@ -259,7 +264,7 @@ Las llama **solo el servidor del sitio**, con `Authorization: Bearer <SITE_API_T
 Para la página de resultado, con o sin cuenta. `{ data: { number, date, status, document_type, status_label, fulfillment_label, total, items_count, can_pay, items:[…], shipping:{method,cost,is_pickup} } }`. Sin datos de contacto, dirección ni datos tributarios (solo `document_type`). `404` si el token no corresponde.
 
 ### `POST /checkout/{order_number}/pay?access_token=`
-`{ data: { payment_url } }` mientras `can_pay` (pendiente o rechazada y sin vencer); si no, `409`.
+`{ data: { payment_url, payment_method } }` mientras `can_pay` (pendiente o rechazada y sin vencer); si no, `409`. Body opcional `{ payment_method }` para pagar con otra pasarela.
 
 ### Mis compras (requiere `X-Customer-Token`)
 - `GET /customers/orders?page=&per_page=` → `{ data:[{ number, date, status, document_type, status_label, fulfillment_label, total, items_count }], meta:{page, per_page, total, last_page} }`

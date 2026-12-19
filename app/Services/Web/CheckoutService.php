@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 /** Cotiza y crea las órdenes del sitio. Todos los precios salen de aquí; lo que mande el cliente se ignora. */
 class CheckoutService
 {
-    public function __construct(protected SiteCatalog $catalog, protected MercadoPago $mp)
+    public function __construct(protected SiteCatalog $catalog, protected MercadoPago $mp, protected WebpayPayments $webpay)
     {
     }
 
@@ -168,6 +168,22 @@ class CheckoutService
         }
     }
 
+    /**
+     * Dirección a la que se envía al cliente para pagar. Con Mercado Pago se reutiliza la preferencia vigente;
+     * con Webpay cada intento es nuevo (el token vive pocos minutos).
+     */
+    public function paymentUrl(WebOrder $web, string $method = 'mercadopago'): string
+    {
+        if ($method === 'webpay') {
+            return $this->webpay->start($web);
+        }
+        if ($web->payment_url && $web->payment_gateway !== 'webpay') {
+            return $web->payment_url;
+        }
+
+        return $this->preparePayment($web);
+    }
+
     /** Crea una preferencia de pago nueva en Mercado Pago y la deja en la orden. */
     public function preparePayment(WebOrder $web): string
     {
@@ -204,7 +220,7 @@ class CheckoutService
         if ($url === '') {
             throw new CheckoutException('Mercado Pago no entregó la página de pago. Inténtalo de nuevo.', 502);
         }
-        $web->update(['mp_preference_id' => $preference['id'] ?? null, 'payment_url' => $url]);
+        $web->update(['mp_preference_id' => $preference['id'] ?? null, 'payment_url' => $url, 'payment_gateway' => 'mercadopago']);
 
         return $url;
     }

@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Transbank devuelve al cliente con un POST desde otro dominio.
+        $middleware->validateCsrfTokens(except: ['webpay/return']);
+
         $middleware->alias([
             'site.token' => \App\Http\Middleware\AuthenticateSiteToken::class,
             'etag' => \App\Http\Middleware\ConditionalEtag::class,

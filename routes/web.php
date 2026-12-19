@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MercadoLibreAuthController;
+use App\Http\Controllers\WebpayController;
 use App\Http\Controllers\MlPdfsController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\PosController;
@@ -92,6 +93,10 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::get('/ml/callback', [MercadoLibreAuthController::class, 'callback']);
+
+// Webpay Plus (Transbank): públicas, sin login. La vuelta del cliente llega por GET o POST desde otro dominio.
+Route::get('/webpay/pay/{token}', [WebpayController::class, 'pay'])->name('webpay.pay')->middleware('throttle:60,1');
+Route::match(['get', 'post'], '/webpay/return', [WebpayController::class, 'back'])->name('webpay.return')->middleware('throttle:120,1');
 
 Route::middleware('auth')->group(function () {
     Route::get('/products', [ProductsController::class, 'index'])->name('products.index');

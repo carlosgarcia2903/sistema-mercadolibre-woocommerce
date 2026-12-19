@@ -1136,3 +1136,25 @@ SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 
 SET @sql := IF(@c = 0, "ALTER TABLE orders ADD COLUMN confirmed_at TIMESTAMP NULL AFTER fulfillment_updated_at, ADD COLUMN confirmed_via VARCHAR(10) NULL AFTER confirmed_at", 'SELECT 1');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 INSERT INTO migrations (migration, batch) SELECT '2026_12_17_120000_add_confirmation_to_orders', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_17_120000_add_confirmation_to_orders');
+
+-- Lote 26: Webpay Plus (intentos de pago) y pasarela usada en web_orders
+CREATE TABLE IF NOT EXISTS webpay_transactions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  web_order_id BIGINT UNSIGNED NOT NULL,
+  token VARCHAR(100) NOT NULL,
+  buy_order VARCHAR(26) NOT NULL,
+  amount INT UNSIGNED NOT NULL,
+  url VARCHAR(300) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'created',
+  data JSON NULL,
+  committed_at DATETIME NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  UNIQUE KEY webpay_transactions_token_unique (token),
+  UNIQUE KEY webpay_transactions_buy_order_unique (buy_order),
+  CONSTRAINT webpay_transactions_web_order_id_foreign FOREIGN KEY (web_order_id) REFERENCES web_orders (id) ON DELETE CASCADE
+);
+SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'web_orders' AND column_name = 'payment_gateway');
+SET @sql := IF(@c = 0, "ALTER TABLE web_orders ADD COLUMN payment_gateway VARCHAR(20) NOT NULL DEFAULT 'mercadopago' AFTER payment_url", 'SELECT 1');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_19_120000_create_webpay_transactions', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_19_120000_create_webpay_transactions');

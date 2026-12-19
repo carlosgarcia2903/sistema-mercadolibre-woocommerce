@@ -9,6 +9,7 @@ use App\Services\Site\CustomerAuth;
 use App\Services\Web\CheckoutException;
 use App\Services\Web\CheckoutService;
 use App\Services\Web\MercadoPago;
+use App\Services\Web\Webpay;
 use App\Services\Web\WebOrderPresenter;
 use App\Support\Rut;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -24,6 +25,7 @@ class CheckoutController extends Controller
         protected WebOrderPresenter $present,
         protected CustomerAuth $auth,
         protected MercadoPago $mp,
+        protected Webpay $webpay,
     ) {
     }
 
@@ -41,6 +43,15 @@ class CheckoutController extends Controller
                 'base_price' => $m->usesRates() ? $m->rateFor($f['region'] ?? null) : $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
                 'regions' => $m->is_pickup ? [] : ($m->usesRates() ? array_keys($m->region_rates) : ($m->regions ?? [])), 'communes' => $m->is_pickup ? [] : ($m->communes ?? []),
             ])->values()]);
+    }
+
+    /** Formas de pago que se pueden ofrecer ahora (solo las configuradas); la primera es la predeterminada. */
+    public function paymentMethods(): JsonResponse
+    {
+        return $this->json(['data' => collect($this->availableMethods())->map(fn ($id) => [
+            'id' => $id, 'name' => $id === 'webpay' ? 'Webpay Plus' : 'Mercado Pago',
+            'description' => $id === 'webpay' ? 'Tarjetas de crédito, débito y prepago' : 'Tarjetas y otros medios de Mercado Pago',
+        ])->values()]);
     }
 
     public function quote(Request $request): JsonResponse
@@ -67,6 +78,7 @@ class CheckoutController extends Controller
         $required = $factura ? ['required'] : ['nullable'];
         $data = $request->validate($this->itemRules() + [
             'document_type' => ['required', 'in:boleta,factura'],
+            'payment_method' => ['nullable', 'in:mercadopago,webpay'],
             'invoice' => $factura ? ['required', 'array'] : ['nullable', 'array'],
             'invoice.rut' => [...$required, 'string', 'max:20', function ($attr, $value, $fail) use ($factura) {
                 if ($factura && !Rut::isValid($value)) {
@@ -90,7 +102,7 @@ class CheckoutController extends Controller
             'shipping.notes' => ['nullable', 'string', 'max:500'],
         ], [
             'required' => 'Este campo es obligatorio.', 'email' => 'Escribe un correo válido.',
-            'customer.phone.regex' => 'Escribe un teléfono válido.', 'in' => 'Elige boleta o factura.', 'max' => 'Es demasiado largo.',
+            'customer.phone.regex' => 'Escribe un teléfono válido.', 'in' => 'Elige una opción válida.', 'max' => 'Es demasiado largo.',
         ]);
 
         // Con token de cliente inválido no se compra «como invitado» sin avisar: la compra no quedaría en su historial.
@@ -101,15 +113,15 @@ class CheckoutController extends Controller
                 return $this->json(['message' => 'La sesión no es válida o venció.', 'code' => 'session_expired'], 401);
             }
         }
-        $this->ensureConfigured();
+        $method = $this->resolveMethod($data['payment_method'] ?? null);
 
-        return $this->guard(function () use ($data, $customer) {
+        return $this->guard(function () use ($data, $customer, $method) {
             $web = $this->checkout->create($data, $customer);
-            $url = $web->canPay() ? ($web->payment_url ?: $this->checkout->preparePayment($web)) : null;
+            $url = $web->canPay() ? $this->checkout->paymentUrl($web, $method) : null;
 
             return $this->json(['data' => [
                 'order_number' => $web->order->platform_order_id, 'access_token' => $web->accessToken(),
-                'payment_url' => $url, 'total' => (int) $web->order->total,
+                'payment_url' => $url, 'payment_method' => $method, 'total' => (int) $web->order->total,
             ]], 201);
         });
     }
@@ -126,9 +138,10 @@ class CheckoutController extends Controller
         if (!$web->canPay()) {
             return $this->json(['message' => 'Esta orden ya no se puede pagar. Haz una compra nueva.', 'status' => $web->order->status], 409);
         }
-        $this->ensureConfigured();
+        $request->validate(['payment_method' => ['nullable', 'in:mercadopago,webpay']]);
+        $method = $this->resolveMethod($request->input('payment_method'));
 
-        return $this->guard(fn () => $this->json(['data' => ['payment_url' => $this->checkout->preparePayment($web)]]));
+        return $this->guard(fn () => $this->json(['data' => ['payment_url' => $this->checkout->paymentUrl($web, $method), 'payment_method' => $method]]));
     }
 
     /** El número es correlativo: sin la clave correcta la respuesta es la misma que si no existiera. */
@@ -158,11 +171,28 @@ class CheckoutController extends Controller
         ];
     }
 
-    protected function ensureConfigured(): void
+    /** @return array<int, string> */
+    protected function availableMethods(): array
     {
-        if (!$this->mp->configured() || !config('site.public_url')) {
+        if (!config('site.public_url')) {
+            return [];
+        }
+
+        return array_values(array_filter(['mercadopago', 'webpay'], fn ($m) => $m === 'webpay' ? $this->webpay->configured() : $this->mp->configured()));
+    }
+
+    /** La forma de pago pedida (o la predeterminada). 503 si no hay ninguna disponible, 422 si la pedida no lo está. */
+    protected function resolveMethod(?string $requested): string
+    {
+        $available = $this->availableMethods();
+        if (!$available) {
             throw new HttpResponseException($this->json(['message' => 'El pago en línea no está disponible por ahora.'], 503));
         }
+        if ($requested !== null && $requested !== '' && !in_array($requested, $available, true)) {
+            throw new HttpResponseException($this->json(['message' => 'Esa forma de pago no está disponible.', 'errors' => ['payment_method' => ['Elige otra forma de pago.']]], 422));
+        }
+
+        return $requested ?: $available[0];
     }
 
     protected function guard(callable $action): JsonResponse
@@ -174,7 +204,7 @@ class CheckoutController extends Controller
         } catch (\Illuminate\Http\Client\RequestException | \Illuminate\Http\Client\ConnectionException $e) {
             report($e);
 
-            return $this->json(['message' => 'No pudimos conectar con Mercado Pago. Inténtalo de nuevo.'], 502);
+            return $this->json(['message' => 'No pudimos conectar con la pasarela de pago. Inténtalo de nuevo.'], 502);
         }
     }
 

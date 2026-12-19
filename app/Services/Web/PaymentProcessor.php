@@ -5,6 +5,7 @@ namespace App\Services\Web;
 use App\Mail\PedidoWeb;
 use App\Models\Order;
 use App\Models\WebOrder;
+use App\Models\WebpayTransaction;
 use App\Services\Stock\StockOrderSync;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -100,7 +101,7 @@ class PaymentProcessor
                     'received_amount' => round((float) $order->total - $fee - (float) $order->shipping_cost),
                 ]);
                 $web->update($detail + [
-                    'mp_payment_id' => $id,
+                    'mp_payment_id' => $id, 'payment_gateway' => 'mercadopago',
                     'paid_at' => $web->paid_at ?? now(),
                 ] + ($note ? ['review_note' => $note] : []));
 
@@ -135,6 +136,12 @@ class PaymentProcessor
             return ['ignored', $order, null];
         });
 
+        return $this->finish($result, $order, $alert);
+    }
+
+    /** Lo que sigue a aplicar un pago (stock, correos), fuera de la transacción. */
+    protected function finish(string $result, ?Order $order, ?string $alert): string
+    {
         if ($order && in_array($result, ['paid', 'refunded'], true)) {
             StockOrderSync::applySafely($order->fresh());
         }
@@ -146,6 +153,111 @@ class PaymentProcessor
         }
 
         return $result;
+    }
+
+    /**
+     * Aplica a una orden el resultado de un intento de Webpay Plus, leído de la respuesta de Transbank
+     * (commit o consulta de estado). Idempotente. Un pago aprobado exige status AUTHORIZED y response_code 0.
+     *
+     * @return string ignored|paid|rejected|unchanged|mismatch|review
+     */
+    public function applyWebpay(WebpayTransaction $tx, array $res): string
+    {
+        [$result, $order, $alert] = DB::transaction(function () use ($tx, $res) {
+            $web = WebOrder::whereKey($tx->web_order_id)->lockForUpdate()->first();
+            $order = $web ? Order::whereKey($web->order_id)->lockForUpdate()->first() : null;
+            $tx = WebpayTransaction::whereKey($tx->id)->lockForUpdate()->first();
+            if (!$order || !$tx) {
+                return ['ignored', null, null];
+            }
+
+            $status = strtoupper((string) ($res['status'] ?? ''));
+            $amount = (int) round((float) ($res['amount'] ?? -1));
+            $approved = $status === 'AUTHORIZED' && (string) ($res['response_code'] ?? '') === '0';
+            $data = array_intersect_key($res, array_flip([
+                'status', 'response_code', 'authorization_code', 'payment_type_code', 'installments_number', 'amount',
+                'transaction_date', 'accounting_date',
+            ])) + ['card_last4' => substr((string) data_get($res, 'card_detail.card_number', ''), -4)];
+            $settled = in_array($order->status, [WebOrder::PAID, WebOrder::REFUNDED], true);
+
+            if ($status === 'INITIALIZED' || $status === '') {
+                return ['unchanged', $order, null];
+            }
+
+            if ($approved) {
+                if ($tx->status === 'authorized') {
+                    return ['unchanged', $order, null];
+                }
+                $tx->update(['status' => 'authorized', 'data' => $data, 'committed_at' => $tx->committed_at ?? now()]);
+
+                if ($settled) {
+                    $note = "Pago Webpay duplicado ({$tx->buy_order}) por $ " . number_format($amount, 0, ',', '.') . ': revisar y anular en Transbank.';
+                    $web->update(['review_note' => $note]);
+
+                    return ['review', $order, $note];
+                }
+                if ($amount !== (int) round($order->total)) {
+                    $note = "El pago Webpay {$tx->buy_order} no calza con la orden (monto {$amount}, se esperaba " . (int) $order->total . '). No se marcó como pagada.';
+                    Log::warning($note, ['order' => $order->platform_order_id]);
+                    $web->update(['review_note' => $note]);
+
+                    return ['mismatch', $order, $note];
+                }
+
+                $note = in_array($order->status, [WebOrder::EXPIRED, WebOrder::CANCELLED], true)
+                    ? "Se pagó después de {$this->label($order->status)}: confirmar que se puede cumplir." : null;
+                $fee = round((float) $order->total * (float) config('webpay.fee_percent') / 100);
+                $order->update([
+                    'status' => WebOrder::PAID, 'sale_fees' => $fee,
+                    'received_amount' => round((float) $order->total - $fee - (float) $order->shipping_cost),
+                ]);
+                $web->update([
+                    'payment_gateway' => 'webpay', 'payment_status' => 'authorized', 'payment_detail' => $this->webpayDetail($data),
+                    'paid_at' => $web->paid_at ?? now(),
+                ] + ($note ? ['review_note' => $note] : []));
+
+                return ['paid', $order, $note];
+            }
+
+            // Rechazada (FAILED) o anulada: sin dinero. Solo afecta a órdenes que siguen esperando el pago.
+            $tx->update(['status' => 'failed', 'data' => $data, 'committed_at' => $tx->committed_at ?? now()]);
+            if (!in_array($order->status, [WebOrder::PENDING, WebOrder::REJECTED], true)) {
+                return ['unchanged', $order, null];
+            }
+            // El rechazo de un intento viejo no pisa otro que sigue en curso.
+            $otherOpen = $web->webpayTransactions()->where('id', '!=', $tx->id)->where('status', 'created')
+                ->where('created_at', '>', now()->subMinutes(8))->exists();
+            if ($otherOpen) {
+                return ['unchanged', $order, null];
+            }
+            $web->update(['payment_gateway' => 'webpay', 'payment_status' => 'failed', 'payment_detail' => $this->webpayDetail($data)]);
+            $order->update(['status' => WebOrder::REJECTED]);
+
+            return ['rejected', $order, null];
+        });
+
+        return $this->finish($result, $order, $alert);
+    }
+
+    protected function webpayDetail(array $data): string
+    {
+        $type = strtoupper((string) ($data['payment_type_code'] ?? ''));
+        $installments = (int) ($data['installments_number'] ?? 0);
+        $label = match (true) {
+            $type === 'VD' => 'Débito',
+            $type === 'VP' => 'Prepago',
+            $type === 'VN' || $installments <= 1 => 'Crédito',
+            default => "Crédito en {$installments} cuotas",
+        };
+        $parts = [$label];
+        if (!empty($data['card_last4'])) {
+            $parts[] = '****' . $data['card_last4'];
+        }
+        if (!empty($data['authorization_code'])) {
+            $parts[] = 'aut. ' . $data['authorization_code'];
+        }
+
+        return substr(implode(' · ', $parts), 0, 80);
     }
 
     /** Confirmación al cliente y aviso a la tienda, una sola vez; si el correo falla se reintenta al conciliar. */
