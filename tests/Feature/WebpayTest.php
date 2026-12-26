@@ -6,6 +6,7 @@ use App\Mail\PedidoWeb;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingMethod;
+use App\Models\User;
 use App\Models\WebOrder;
 use App\Models\WebpayTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +28,7 @@ class WebpayTest extends TestCase
     /** Lo que responde Transbank al confirmar (PUT) y al consultar (GET), por token */
     protected array $commit = [];
     protected array $statuses = [];
+    protected ?array $refundReply = null;
     protected int $created = 0;
 
     protected function setUp(): void
@@ -46,6 +48,9 @@ class WebpayTest extends TestCase
         $this->http->fake(function (Request $request) {
             $this->calls[] = ['method' => $request->method(), 'url' => $request->url(), 'body' => $request->data(), 'headers' => $request->headers()];
             $token = basename(parse_url($request->url(), PHP_URL_PATH));
+            if (str_ends_with($request->url(), '/refunds')) {
+                return $this->refundReply ? Http::response($this->refundReply) : Http::response(['error_message' => 'Invalid amount'], 422);
+            }
             if ($request->method() === 'POST') {
                 $this->created++;
 
@@ -301,5 +306,79 @@ class WebpayTest extends TestCase
         config(['webpay.commerce_code' => '']);
 
         $this->api('POST', '/checkout', $this->payload(['payment_method' => null]))->assertStatus(503);
+    }
+
+    /** Orden de $23.000 pagada con Webpay. */
+    protected function paid(): array
+    {
+        [$order, $tx] = $this->buy();
+        $this->commit[$tx->token] = $this->approved($tx);
+        $this->back(['token_ws' => $tx->token]);
+
+        return [$order->fresh(), $tx->fresh()];
+    }
+
+    protected function refundAs(bool $admin, Order $order, int $amount)
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['is_admin' => $admin])->save();
+
+        return $this->actingAs($user)->postJson("/orders/{$order->id}/webpay/refund", ['amount' => $amount]);
+    }
+
+    public function test_a_partial_refund_keeps_the_order_paid_and_a_second_one_completes_it(): void
+    {
+        [$order] = $this->paid();
+
+        $this->refundReply = ['type' => 'NULLIFIED', 'response_code' => 0, 'balance' => 20000, 'nullified_amount' => 3000];
+        $this->refundAs(true, $order, 3000)->assertOk()->assertJsonPath('refundable', 20000);
+        $order->refresh();
+        $this->assertSame(WebOrder::PAID, $order->status);
+        $this->assertEquals(3000, $order->refunded_amount);
+        $this->assertEquals(3, $this->variant->fresh()->stock);
+
+        $this->refundReply = ['type' => 'NULLIFIED', 'response_code' => 0, 'balance' => 0, 'nullified_amount' => 20000];
+        $this->refundAs(true, $order, 20000)->assertOk()->assertJsonPath('status', WebOrder::REFUNDED);
+        $this->assertEquals(23000, $order->fresh()->refunded_amount);
+        $this->assertEquals(5, $this->variant->fresh()->stock);      // devolución total: vuelve el stock
+    }
+
+    public function test_a_reversal_refunds_the_whole_order(): void
+    {
+        [$order] = $this->paid();
+        $this->refundReply = ['type' => 'REVERSED'];
+
+        $this->refundAs(true, $order, 23000)->assertOk();
+
+        $this->assertSame(WebOrder::REFUNDED, $order->fresh()->status);
+        $this->assertEquals(23000, $order->fresh()->refunded_amount);
+    }
+
+    public function test_refunds_are_limited_to_admins_and_to_what_is_left(): void
+    {
+        [$order] = $this->paid();
+        $this->refundReply = ['type' => 'REVERSED'];
+
+        $this->refundAs(false, $order, 1000)->assertForbidden();
+        $this->refundAs(true, $order, 23001)->assertStatus(422);
+        $this->refundReply = null;
+        $this->refundAs(true, $order, 1000)->assertStatus(422);      // Transbank lo rechaza
+
+        $this->assertEquals(0, $order->fresh()->refunded_amount);
+        $this->assertSame(WebOrder::PAID, $order->fresh()->status);
+    }
+
+    public function test_refunds_made_in_the_transbank_portal_are_picked_up_by_reconcile(): void
+    {
+        [$order, $tx] = $this->paid();
+        $this->statuses[$tx->token] = $this->approved($tx, ['status' => 'PARTIALLY_NULLIFIED', 'balance' => 18000]);
+
+        $this->artisan('web:reconcile', ['--paid' => true]);
+        $this->assertEquals(5000, $order->fresh()->refunded_amount);
+        $this->assertSame(WebOrder::PAID, $order->fresh()->status);
+
+        $this->statuses[$tx->token] = $this->approved($tx, ['status' => 'REVERSED']);
+        $this->artisan('web:reconcile', ['--paid' => true]);
+        $this->assertSame(WebOrder::REFUNDED, $order->fresh()->status);
     }
 }

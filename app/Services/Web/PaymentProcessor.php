@@ -184,6 +184,15 @@ class PaymentProcessor
                 return ['unchanged', $order, null];
             }
 
+            // Ya devuelta (total o parcialmente), p. ej. desde el portal de Transbank: no es un rechazo.
+            if (in_array($status, ['REVERSED', 'NULLIFIED', 'PARTIALLY_NULLIFIED'], true)) {
+                if ($tx->status !== 'authorized') {
+                    return ['unchanged', $order, null];
+                }
+
+                return [$this->setWebpayRefunded($order, $this->webpayRefundedAmount($res, (int) $tx->amount)), $order, null];
+            }
+
             if ($approved) {
                 if ($tx->status === 'authorized') {
                     return ['unchanged', $order, null];
@@ -237,6 +246,37 @@ class PaymentProcessor
         });
 
         return $this->finish($result, $order, $alert);
+    }
+
+    /** Cuánto se ha devuelto en total según Transbank: monto menos saldo, o todo si se reversó. */
+    public function webpayRefundedAmount(array $res, int $amount): int
+    {
+        if (isset($res['balance'])) {
+            return max(0, $amount - (int) round((float) $res['balance']));
+        }
+
+        return strtoupper((string) ($res['status'] ?? $res['type'] ?? '')) === 'REVERSED' ? $amount : 0;
+    }
+
+    /** Registra lo devuelto de un pago Webpay; con devolución total la orden queda reembolsada y vuelve el stock. */
+    public function applyWebpayRefund(Order $order, int $refunded): string
+    {
+        $result = DB::transaction(fn () => $this->setWebpayRefunded(Order::whereKey($order->id)->lockForUpdate()->first(), $refunded));
+
+        return $this->finish($result, $order->fresh(), null);
+    }
+
+    /** Nunca reduce lo ya devuelto ni supera el total (idempotente). */
+    protected function setWebpayRefunded(Order $order, int $refunded): string
+    {
+        $new = min(max((int) round($order->refunded_amount), $refunded), (int) round($order->total));
+        if ($new === (int) round($order->refunded_amount)) {
+            return 'unchanged';
+        }
+        $full = $new >= (int) round($order->total);
+        $order->update(['refunded_amount' => $new] + ($full ? ['status' => WebOrder::REFUNDED] : []));
+
+        return $full ? 'refunded' : 'partial';
     }
 
     protected function webpayDetail(array $data): string

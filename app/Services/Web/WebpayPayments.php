@@ -2,9 +2,11 @@
 
 namespace App\Services\Web;
 
+use App\Models\Order;
 use App\Models\WebOrder;
 use App\Models\WebpayTransaction;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 
@@ -90,6 +92,83 @@ class WebpayPayments
         }
         $tx->update(['status' => $reason]);
         $tx->webOrder()->first()?->update(['payment_gateway' => 'webpay', 'payment_status' => $reason]);
+    }
+
+    /** El pago aprobado de una orden pagada con Webpay, o null. */
+    public function paidTransaction(Order $order): ?WebpayTransaction
+    {
+        $web = $order->webOrder;
+        if (!$web || $web->payment_gateway !== 'webpay') {
+            return null;
+        }
+
+        return $web->webpayTransactions->where('status', 'authorized')->where('amount', (int) round($order->total))->first();
+    }
+
+    /**
+     * Devuelve dinero al cliente a través de Transbank. Es real e irreversible: solo por acción de un administrador.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function refund(Order $order, int $amount, ?string $by = null): array
+    {
+        $fail = fn (string $m) => ['ok' => false, 'message' => $m];
+        $lock = Cache::lock("webpay-order-{$order->webOrder?->id}", 30);
+        if (!$lock->get()) {
+            return $fail('Hay otra operación de pago en curso para esta orden. Espera unos segundos.');
+        }
+
+        try {
+            $order->refresh()->load('webOrder.webpayTransactions');
+            $tx = $this->paidTransaction($order);
+            if (!$tx || $order->status !== WebOrder::PAID) {
+                return $fail('Esta orden no tiene un pago de Webpay que se pueda reembolsar.');
+            }
+            $available = (int) round($order->total) - (int) round($order->refunded_amount);
+            if ($amount < 1 || $amount > $available) {
+                return $fail('El monto debe estar entre $1 y $' . number_format($available, 0, ',', '.') . '.');
+            }
+            $before = (int) round($order->refunded_amount);
+
+            try {
+                $res = $this->webpay->refund($tx->token, $amount);
+                $type = strtoupper((string) ($res['type'] ?? ''));
+                if ($type !== 'REVERSED' && (string) ($res['response_code'] ?? '') !== '0') {
+                    return $fail('Transbank rechazó el reembolso (código ' . ($res['response_code'] ?? '?') . ').');
+                }
+                $refunded = $type === 'REVERSED' ? $before + $amount : $this->payments->webpayRefundedAmount($res, (int) $tx->amount);
+            } catch (RequestException $e) {
+                report($e);
+
+                return $fail('Transbank rechazó el reembolso: ' . ($e->response->json('error_message') ?: 'error ' . $e->response->status()) . '.');
+            } catch (ConnectionException $e) {
+                report($e);
+                // No sabemos si alcanzó a ejecutarse: se pregunta antes de decir nada.
+                $status = rescue(fn () => $this->webpay->status($tx->token));
+                $refunded = $status ? $this->payments->webpayRefundedAmount($status, (int) $tx->amount) : 0;
+                if ($refunded <= $before) {
+                    return $fail('No hubo respuesta de Transbank. Revisa en su portal si se hizo antes de volver a intentarlo.');
+                }
+            }
+
+            $data = $tx->data ?? [];
+            $data['refunds'][] = ['amount' => $amount, 'at' => now()->toIso8601String(), 'by' => $by];
+            $tx->update(['data' => $data]);
+            $this->payments->applyWebpayRefund($order, $refunded);
+
+            return ['ok' => true, 'message' => 'Reembolso de $' . number_format($amount, 0, ',', '.') . ' enviado a Transbank.'];
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** Trae devoluciones hechas en el portal de Transbank (solo se pueden consultar 7 días). */
+    public function syncRefunds(Order $order): void
+    {
+        $tx = $this->paidTransaction($order);
+        if ($tx && $tx->created_at->gt(now()->subDays(7)) && ($res = $this->webpay->status($tx->token))) {
+            $this->payments->applyWebpay($tx, $res);
+        }
     }
 
     /** Intentos sin resolver de los últimos 7 días (lo que dura la consulta en Transbank): recoge un pago confirmado que no llegamos a registrar. */

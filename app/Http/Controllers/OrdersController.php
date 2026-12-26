@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Gate;
+use App\Services\Web\WebpayPayments;
 use App\Mail\PedidoEntregadoWooCommerce;
 use App\Models\MlPdf;
 use App\Models\Order;
@@ -157,7 +159,7 @@ class OrdersController extends Controller
             // WooCommerce, Falabella, Paris y presencial: paginación estándar (sin packs)
             $isMarketplace = in_array($platform, ['web', 'falabella', 'paris', 'presencial'], true);
             $orders = $query
-                ->with(['sales.product', 'latestMlPdf', 'webOrder'])
+                ->with(['sales.product', 'latestMlPdf', 'webOrder.webpayTransactions'])
                 ->orderByDesc('ordered_at')
                 ->paginate(20)
                 ->withQueryString()
@@ -197,7 +199,11 @@ class OrdersController extends Controller
                             'mp_payment_id', 'payment_gateway', 'payment_status', 'payment_detail', 'review_note',
                             'document_type', 'invoice_rut', 'invoice_business_name', 'invoice_activity', 'invoice_address',
                             'invoice_commune', 'invoice_city', 'invoice_email',
-                        ]) : null,
+                        ]) + [
+                            // Solo un administrador ve el reembolso; null = no hay nada que devolver por aquí.
+                            'webpay_refundable' => $order->status === 'paid' && Gate::allows('manage-site') && app(WebpayPayments::class)->paidTransaction($order)
+                                ? (int) round($order->total - $order->refunded_amount) : null,
+                        ] : null,
                         'items'                  => $order->sales->map(fn ($sale) => [
                             'name'       => $sale->product?->name ?? 'Producto',
                             'size'       => $sale->size,
@@ -424,6 +430,23 @@ class OrdersController extends Controller
             'ok' => true,
             'status' => 'ready_to_ship',
             'pdf_download_url' => $pdf?->pdf_path ? route('mlpdfs.download', $pdf) : null,
+        ]);
+    }
+
+    public function refundWebpay(Request $request, Order $order, WebpayPayments $webpay)
+    {
+        abort_unless($order->platform === 'web', 404);
+        $data = $request->validate(['amount' => ['required', 'integer', 'min:1']]);
+        $res = $webpay->refund($order, (int) $data['amount'], $request->user()->email);
+
+        if (!$res['ok']) {
+            return response()->json(['error' => $res['message']], 422);
+        }
+        $order->refresh();
+
+        return response()->json([
+            'ok' => true, 'message' => $res['message'], 'status' => $order->status, 'refunded_amount' => (float) $order->refunded_amount,
+            'refundable' => $order->status === 'paid' ? (int) round($order->total - $order->refunded_amount) : null,
         ]);
     }
 }

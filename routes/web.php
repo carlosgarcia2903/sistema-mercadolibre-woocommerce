@@ -103,6 +103,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/sync', [OrdersController::class, 'sync'])->name('orders.sync');
     Route::patch('/orders/{order}/fulfillment', [OrdersController::class, 'updateFulfillment'])->name('orders.updateFulfillment');
     Route::patch('/orders/{order}/web', [OrdersController::class, 'updateWeb'])->name('orders.updateWeb');
+    Route::post('/orders/{order}/webpay/refund', [OrdersController::class, 'refundWebpay'])->middleware(['can:manage-site', 'throttle:10,1'])->name('orders.webpay.refund');
     Route::post('/orders/{order}/falabella/confirm', [OrdersController::class, 'confirmFalabella'])->middleware('throttle:20,1')->name('orders.falabella.confirm');
     Route::patch('/orders/{order}/status', [OrdersController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::get('/rentabilidad', [RentabilidadController::class, 'index'])->name('rentabilidad.index');

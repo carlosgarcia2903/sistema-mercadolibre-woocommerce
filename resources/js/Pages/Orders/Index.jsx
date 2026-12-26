@@ -302,7 +302,50 @@ function InvoiceBlock({ w }) {
     );
 }
 
-function WebOrderBlock({ order, onSaved }) {
+function WebpayRefund({ order, onRefunded }) {
+    const max = order.web.webpay_refundable;
+    const [amount, setAmount] = useState(String(max));
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+
+    const refund = async () => {
+        const value = Number(amount);
+        if (!Number.isInteger(value) || value < 1 || value > max) {
+            setError(`Escribe un monto entre $1 y ${formatMoney(max)}.`);
+            return;
+        }
+        if (!confirm(`¿Devolver ${formatMoney(value)} al cliente por Webpay?\n\nEs dinero real y no se puede deshacer.`)) return;
+        setBusy(true);
+        setError(null);
+        try {
+            const { data } = await axios.post(route('orders.webpay.refund', order.id), { amount: value });
+            setAmount(String(data.refundable ?? ''));
+            onRefunded(data);
+            router.reload({ preserveScroll: true, preserveState: true });
+        } catch (e) {
+            setError(e.response?.data?.error || e.response?.data?.message || e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="rounded-xl border border-gray-200 dark:border-slate-700 p-3 space-y-2 text-sm">
+            <p className="text-xs font-semibold uppercase text-gray-400">Reembolso por Webpay</p>
+            <div className="flex flex-wrap items-center gap-2">
+                <input type="number" min="1" max={max} step="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Monto a devolver"
+                    className="w-36 rounded-lg border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-100 text-sm" />
+                <button type="button" disabled={busy} onClick={refund} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+                    {busy ? 'Enviando…' : 'Reembolsar'}
+                </button>
+                <span className="text-gray-400">Máximo {formatMoney(max)}. En compras en cuotas Transbank solo permite el total.</span>
+            </div>
+            {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+        </div>
+    );
+}
+
+function WebOrderBlock({ order, onSaved, onRefunded }) {
     const w = order.web;
     const [form, setForm] = useState({ tracking_carrier: w.tracking_carrier || '', tracking_number: w.tracking_number || '', tracking_url: w.tracking_url || '' });
     const [saving, setSaving] = useState(false);
@@ -325,6 +368,10 @@ function WebOrderBlock({ order, onSaved }) {
                 </div>
             )}
             {w.document_type === 'factura' && <InvoiceBlock w={w} />}
+            {order.refunded_amount > 0 && (
+                <p className="rounded-xl bg-orange-50 dark:bg-orange-900/20 p-3 text-sm font-semibold text-orange-800 dark:text-orange-200">Reembolsado: {formatMoney(order.refunded_amount)}</p>
+            )}
+            {w.webpay_refundable > 0 && <WebpayRefund order={order} onRefunded={onRefunded} />}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm text-gray-700 dark:text-gray-200">
                 <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3">
                     <p className="text-xs font-semibold uppercase text-gray-400 mb-1">Contacto</p>
@@ -1048,7 +1095,10 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                 {/* Reclamos y devoluciones de esta venta */}
                                 {selectedOrder.web && (
                                     <WebOrderBlock key={selectedOrder.id} order={selectedOrder}
-                                        onSaved={(web) => setSelectedOrder((prev) => ({ ...prev, web: { ...prev.web, ...web } }))} />
+                                        onSaved={(web) => setSelectedOrder((prev) => ({ ...prev, web: { ...prev.web, ...web } }))}
+                                        onRefunded={(r) => setSelectedOrder((prev) => ({
+                                            ...prev, status: r.status, refunded_amount: r.refunded_amount, web: { ...prev.web, webpay_refundable: r.refundable },
+                                        }))} />
                                 )}
 
                                 {(selectedOrder.claims || []).length > 0 && (

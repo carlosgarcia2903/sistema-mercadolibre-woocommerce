@@ -43,6 +43,12 @@ class Webpay
         return $response->status() === 404 ? null : $response->throw()->json();
     }
 
+    /** Devuelve dinero (total o parcial). Transbank responde REVERSED o NULLIFIED. */
+    public function refund(string $token, int $amount): array
+    {
+        return $this->http()->post($this->path($token) . '/refunds', ['amount' => $amount])->throw()->json();
+    }
+
     protected function path(string $token = ''): string
     {
         return config('webpay.api_path') . ($token !== '' ? '/' . rawurlencode($token) : '');

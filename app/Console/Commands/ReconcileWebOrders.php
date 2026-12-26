@@ -69,6 +69,19 @@ class ReconcileWebOrders extends Command
             }
         }
 
+        if ($this->option('paid') && $webpay->configured()) {
+            $recent = WebOrder::with(['order', 'webpayTransactions'])->where('payment_gateway', 'webpay')->where('paid_at', '>=', now()->subDays(7))
+                ->whereHas('order', fn ($q) => $q->where('status', WebOrder::PAID))->get();
+            foreach ($recent as $web) {
+                try {
+                    $webpayPayments->syncRefunds($web->order->setRelation('webOrder', $web));
+                } catch (\Throwable $e) {
+                    report($e);
+                    $failed++;
+                }
+            }
+        }
+
         // Correos de confirmación que fallaron antes.
         WebOrder::with('order')->whereNull('paid_notified_at')->whereHas('order', fn ($q) => $q->where('status', WebOrder::PAID))->get()
             ->each(fn ($web) => $payments->notifyPaid($web));
