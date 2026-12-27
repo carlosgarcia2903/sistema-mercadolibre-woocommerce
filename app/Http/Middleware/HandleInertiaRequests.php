@@ -34,6 +34,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'wooRetired' => (bool) config('services.woocommerce.retired'),
             'pendingOrders' => fn () => $request->user() ? \App\Models\Order::pendingFulfillmentByPlatform() + [
                 'claimsOpen' => \App\Models\MlClaim::where('status', 'opened')->count(),
                 'claimsAction' => \App\Models\MlClaim::where('status', 'opened')->where('needs_action', true)->count(),

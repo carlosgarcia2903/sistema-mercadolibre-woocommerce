@@ -27,12 +27,18 @@ export function PendingBadge({ count, className = '' }) {
 const STORE = { key: 'web', label: 'Tienda online', dot: 'bg-pink-500' };
 
 export default function OrdersMenu({ onNavigate, mobile = false, label = 'Órdenes', routeName = 'orders.index', badges = true }) {
-    const channels = routeName === 'orders.index' ? [STORE, ...MARKETPLACES] : MARKETPLACES;
     const { url, props } = usePage();
+    const isOrders = routeName === 'orders.index';
+    // Con WooCommerce retirado, en Órdenes hay una sola tienda: «Sitio Web».
+    const unified = isOrders && props.wooRetired;
+    const defaultTab = unified ? 'web' : 'woocommerce';
+    const channels = unified
+        ? [{ ...STORE, label: 'Sitio Web', dot: 'bg-violet-500' }, ...MARKETPLACES.filter((m) => m.key !== 'woocommerce')]
+        : isOrders ? [STORE, ...MARKETPLACES] : MARKETPLACES;
     const pending = badges ? (props.pendingOrders ?? { total: 0, byPlatform: {} }) : { total: 0, byPlatform: {} };
     const onOrders = route().current(routeName);
     const currentTab = onOrders
-        ? new URLSearchParams(url.split('?')[1] || '').get('tab') || 'woocommerce'
+        ? new URLSearchParams(url.split('?')[1] || '').get('tab') || defaultTab
         : null;
 
     const [open, setOpen] = useState(onOrders);
@@ -57,7 +63,7 @@ export default function OrdersMenu({ onNavigate, mobile = false, label = 'Órden
         <div>
             <div className="flex items-center">
                 <Link
-                    href={route(routeName, { tab: currentTab || 'woocommerce' })}
+                    href={route(routeName, { tab: currentTab || defaultTab })}
                     onClick={onNavigate}
                     className={parentClass}
                 >

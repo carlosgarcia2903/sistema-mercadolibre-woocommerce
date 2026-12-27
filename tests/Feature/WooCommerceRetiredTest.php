@@ -43,4 +43,15 @@ class WooCommerceRetiredTest extends TestCase
         config(['services.woocommerce.retired' => false]);
         $this->actingAs(User::factory()->create())->get('/orders?tab=web')->assertInertia(fn ($page) => $page->has('orders.data', 1));
     }
+
+    public function test_pending_counter_of_the_old_store_is_added_to_the_new_one(): void
+    {
+        config(['services.woocommerce.retired' => true]);
+        foreach (['woocommerce' => '9000', 'web' => 'WEB-00001'] as $platform => $number) {
+            Order::create(['platform' => $platform, 'platform_order_id' => $number, 'status' => 'paid', 'total' => 1000, 'currency' => 'CLP']);
+        }
+
+        $this->assertSame(2, Order::pendingFulfillmentByPlatform()['byPlatform']['web']);
+        $this->assertArrayNotHasKey('woocommerce', Order::pendingFulfillmentByPlatform()['byPlatform']);
+    }
 }

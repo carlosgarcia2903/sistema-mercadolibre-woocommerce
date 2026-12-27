@@ -10,7 +10,11 @@ const PLATFORMS = [
 ];
 
 export default function NotificationsBell() {
-    const pending = usePage().props.pendingOrders ?? { total: 0, byPlatform: {} };
+    const { props } = usePage();
+    const platforms = props.wooRetired
+        ? PLATFORMS.filter((p) => p.key !== 'woocommerce').map((p) => (p.key === 'web' ? { ...p, label: 'Sitio Web', dot: 'bg-violet-500' } : p))
+        : PLATFORMS;
+    const pending = props.pendingOrders ?? { total: 0, byPlatform: {} };
     const claims = pending.claimsOpen ?? 0;
     const grandTotal = pending.total + claims;
 
@@ -37,7 +41,7 @@ export default function NotificationsBell() {
                 {grandTotal === 0 ? (
                     <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">Todo al día 🎉</div>
                 ) : (
-                    PLATFORMS.filter((p) => pending.byPlatform?.[p.key] > 0).map((p) => (
+                    platforms.filter((p) => pending.byPlatform?.[p.key] > 0).map((p) => (
                         <Link
                             key={p.key}
                             href={route('orders.index', { tab: p.key, fulfillment: 'pending' })}

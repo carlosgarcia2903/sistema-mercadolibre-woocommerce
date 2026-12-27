@@ -105,6 +105,12 @@ class Order extends Model
             $byPlatform[$p] = (int) ($rows[$p] ?? 0);
         }
 
+        // Con WooCommerce retirado, lo pendiente de la tienda antigua cuenta como de la única tienda.
+        if (config('services.woocommerce.retired')) {
+            $byPlatform['web'] += $byPlatform['woocommerce'];
+            unset($byPlatform['woocommerce']);
+        }
+
         return ['total' => array_sum($byPlatform), 'byPlatform' => $byPlatform];
     }
 
