@@ -29,6 +29,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <env name="WOOCOMMERCE_RETIRED" value="false"/>
         <env name="WEBPAY_COMMERCE_CODE" value=""/>
         <env name="WEBPAY_API_SECRET" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
