@@ -81,7 +81,7 @@ class CheckoutService
                 $errors[] = ['field' => 'shipping_method_id', 'code' => 'shipping', 'message' => 'Ese método de envío no llega a tu comuna.'];
                 $method = null;
             } else {
-                $shipping = ['method_id' => $method->id, 'name' => $method->name, 'cost' => $method->priceFor($subtotal, $region), 'is_pickup' => $method->is_pickup];
+                $shipping = ['method_id' => $method->id, 'name' => $method->name, 'cost' => $method->priceFor($subtotal, $region, array_sum(array_column($lines, 'quantity'))), 'is_pickup' => $method->is_pickup];
             }
         }
 
@@ -132,7 +132,7 @@ class CheckoutService
             return DB::transaction(function () use ($data, $customer, $quote, $method, $s, $hash, $clean, $factura, $invoice) {
                 $order = Order::create([
                     'platform' => 'web', 'platform_order_id' => 'tmp-' . Str::uuid(), 'status' => WebOrder::PENDING,
-                    'total' => $quote['total'], 'shipping_cost' => $method->sellerCost($s['region'] ?? null), 'sale_fees' => 0,
+                    'total' => $quote['total'], 'shipping_cost' => $method->sellerCost($s['region'] ?? null, array_sum(array_column($quote['lines'], 'quantity'))), 'sale_fees' => 0,
                     'received_amount' => 0, 'refunded_amount' => 0, 'currency' => 'CLP', 'ordered_at' => now(),
                     'customer_name' => $clean($data['customer']['name']), 'customer_email' => $data['customer']['email'],
                 ]);

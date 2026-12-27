@@ -380,7 +380,7 @@ function PagesTab({ pages, paths, errors }) {
     );
 }
 
-const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '', use_rates: false, rate_tier: 'S', region_rates: {} };
+const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '', use_rates: false, rate_tier: 'S', bulk_over_units: 20, bulk_rate_tier: 'M', region_rates: {} };
 const money = (v) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(v);
 
 function ShippingTab({ methods, errors, blueRates }) {
@@ -397,13 +397,13 @@ function ShippingTab({ methods, errors, blueRates }) {
         setForm(m === 'new' ? EMPTY_SHIP : {
             name: m.name, description: m.description || '', price: m.price, seller_cost: m.seller_cost ?? '', free_from: m.free_from ?? '',
             regions: (m.regions || []).join(', '), communes: (m.communes || []).join(', '), is_pickup: m.is_pickup, is_active: m.is_active, sort_order: m.sort_order,
-            use_rates: !!(m.region_rates && Object.keys(m.region_rates).length), rate_tier: m.rate_tier || 'S', region_rates: m.region_rates || {},
+            use_rates: !!(m.region_rates && Object.keys(m.region_rates).length), rate_tier: m.rate_tier || 'S', bulk_over_units: m.bulk_over_units ?? '', bulk_rate_tier: m.bulk_rate_tier || 'M', region_rates: m.region_rates || {},
         });
     }
     function save(e) {
         e.preventDefault();
         setSaving(true);
-        const payload = { ...form, seller_cost: num(form.seller_cost), free_from: num(form.free_from), sort_order: num(form.sort_order), regions: list(form.regions), communes: list(form.communes), region_rates: form.use_rates && !form.is_pickup ? form.region_rates : null, rate_tier: form.use_rates ? form.rate_tier : null };
+        const payload = { ...form, seller_cost: num(form.seller_cost), free_from: num(form.free_from), sort_order: num(form.sort_order), regions: list(form.regions), communes: list(form.communes), region_rates: form.use_rates && !form.is_pickup ? form.region_rates : null, rate_tier: form.use_rates ? form.rate_tier : null, bulk_over_units: form.use_rates ? num(form.bulk_over_units) : null, bulk_rate_tier: form.use_rates && num(form.bulk_over_units) ? form.bulk_rate_tier : null };
         const opts = { preserveScroll: true, onFinish: () => setSaving(false), onSuccess: () => setEditing(null) };
         editing === 'new' ? router.post(route('site.shipping.store'), payload, opts) : router.patch(route('site.shipping.update', editing.id), payload, opts);
     }
@@ -427,7 +427,7 @@ function ShippingTab({ methods, errors, blueRates }) {
                         {methods.map((m) => (
                             <tr key={m.id} onClick={() => open(m)} className="border-b border-gray-50 dark:border-slate-800/60 hover:bg-gray-50 dark:hover:bg-slate-800/30 cursor-pointer">
                                 <td className="py-2.5 px-5 font-medium">{m.name}{m.is_pickup && <span className="ml-2 text-xs text-gray-400">retiro</span>}</td>
-                                <td className="py-2.5 px-4">{m.region_rates && Object.keys(m.region_rates).length ? <>Tarifa por región <span className="text-xs text-gray-400">· tramo {m.rate_tier} ({blueRates.tiers[m.rate_tier]})</span></> : money(m.price)}{m.free_from != null && <span className="text-xs text-gray-400"> · gratis desde {money(m.free_from)}</span>}</td>
+                                <td className="py-2.5 px-4">{m.region_rates && Object.keys(m.region_rates).length ? <>Tarifa por región <span className="text-xs text-gray-400">· tramo {m.rate_tier} ({blueRates.tiers[m.rate_tier]}){m.bulk_over_units ? `, ${m.bulk_rate_tier} sobre ${m.bulk_over_units} un.` : ''}</span></> : money(m.price)}{m.free_from != null && <span className="text-xs text-gray-400"> · gratis desde {money(m.free_from)}</span>}</td>
                                 <td className="py-2.5 px-4"><span className={`text-xs px-2 py-0.5 rounded ${m.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300'}`}>{m.is_active ? 'Activo' : 'Inactivo'}</span></td>
                                 <td className="py-2.5 px-4 text-right text-violet-600 font-medium">Editar</td>
                             </tr>
@@ -450,6 +450,16 @@ function ShippingTab({ methods, errors, blueRates }) {
                                             <div>
                                                 <label className={labelCls}>Tramo de peso que se cobra a todos los pedidos</label>
                                                 <select className={inputCls} value={form.rate_tier} onChange={set('rate_tier')}>
+                                                    {Object.entries(blueRates.tiers).map(([k, label]) => <option key={k} value={k}>{k} · {label}</option>)}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={labelCls}>Con más de (unidades)</label>
+                                                <input type="number" min="1" className={`${inputCls} w-32`} value={form.bulk_over_units} onChange={set('bulk_over_units')} placeholder="sin regla" />
+                                            </div>
+                                            <div>
+                                                <label className={labelCls}>se cobra el tramo</label>
+                                                <select className={inputCls} value={form.bulk_rate_tier} onChange={set('bulk_rate_tier')}>
                                                     {Object.entries(blueRates.tiers).map(([k, label]) => <option key={k} value={k}>{k} · {label}</option>)}
                                                 </select>
                                             </div>

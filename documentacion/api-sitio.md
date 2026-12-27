@@ -340,3 +340,6 @@ SITE_REVALIDATE_SECRET=
 ### Avisos de «Sitio web»
 
 Al guardar menús, home, ajustes, una categoría (datos, orden o destacados) o una página, el sistema hace el mismo `POST` (con `X-Revalidate-Secret`) con `{ "event": "menu.updated" | "home.updated" | "category.updated" | "page.updated", "path": "/" | "/categoria/{slug}" | "/paginas/{slug}" }`. Los ajustes del sitio avisan con `home.updated`. Si el aviso falla, el guardado igual se completa y la pantalla muestra una advertencia.
+
+## Envío según cantidad
+`GET /shipping-methods` acepta `units` (total de unidades del carro) para mostrar el precio correcto cuando un método cambia de tramo con muchos productos. El cobro siempre lo calcula el sistema desde los ítems.

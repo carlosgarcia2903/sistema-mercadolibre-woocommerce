@@ -31,7 +31,7 @@ class CheckoutController extends Controller
 
     public function shippingMethods(Request $request): JsonResponse
     {
-        $f = $request->validate(['region' => ['nullable', 'string', 'max:80'], 'commune' => ['nullable', 'string', 'max:80'], 'subtotal' => ['nullable', 'integer', 'min:0']]);
+        $f = $request->validate(['region' => ['nullable', 'string', 'max:80'], 'commune' => ['nullable', 'string', 'max:80'], 'subtotal' => ['nullable', 'integer', 'min:0'], 'units' => ['nullable', 'integer', 'min:0', 'max:100000']]);
         $filtering = isset($f['region']) || isset($f['commune']);
 
         return $this->json(['data' => ShippingMethod::active()->orderBy('sort_order')->orderBy('id')->get()
@@ -39,8 +39,8 @@ class CheckoutController extends Controller
             ->filter(fn ($m) => !$filtering || $m->covers($f['region'] ?? null, $f['commune'] ?? null))
             ->map(fn ($m) => [
                 'id' => $m->id, 'name' => $m->name, 'description' => $m->description,
-                'price' => isset($f['subtotal']) || $m->usesRates() ? $m->priceFor((int) ($f['subtotal'] ?? 0), $f['region'] ?? null) : $m->price,
-                'base_price' => $m->usesRates() ? $m->rateFor($f['region'] ?? null) : $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
+                'price' => isset($f['subtotal']) || $m->usesRates() ? $m->priceFor((int) ($f['subtotal'] ?? 0), $f['region'] ?? null, (int) ($f['units'] ?? 0)) : $m->price,
+                'base_price' => $m->usesRates() ? $m->rateFor($f['region'] ?? null, (int) ($f['units'] ?? 0)) : $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
                 'regions' => $m->is_pickup ? [] : ($m->usesRates() ? array_keys($m->region_rates) : ($m->regions ?? [])), 'communes' => $m->is_pickup ? [] : ($m->communes ?? []),
             ])->values()]);
     }

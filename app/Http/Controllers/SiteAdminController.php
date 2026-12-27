@@ -139,12 +139,15 @@ class SiteAdminController extends Controller
             'communes' => ['nullable', 'array', 'max:400'], 'communes.*' => ['nullable', 'string', 'max:80'],
             'is_pickup' => ['boolean'], 'is_active' => ['boolean'], 'sort_order' => ['nullable', 'integer', 'min:0'],
             'rate_tier' => ['nullable', 'string', 'in:' . implode(',', array_keys(BlueExpressRates::TIERS))],
+            'bulk_over_units' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'bulk_rate_tier' => ['nullable', 'string', 'required_with:bulk_over_units', 'in:' . implode(',', array_keys(BlueExpressRates::TIERS))],
             'region_rates' => ['nullable', 'array', 'max:20'], 'region_rates.*' => ['nullable', 'array'], 'region_rates.*.*' => ['nullable', 'integer', 'min:0', 'max:10000000'],
         ]);
         $data['region_rates'] = $this->cleanRates($data['region_rates'] ?? []);
         if (!$data['region_rates'] || !empty($data['is_pickup'])) {
             $data['region_rates'] = null;
             $data['rate_tier'] = null;
+            $data['bulk_over_units'] = $data['bulk_rate_tier'] = null;
         } elseif (empty($data['rate_tier'])) {
             $data['rate_tier'] = 'S';
         }
