@@ -26,4 +26,21 @@ class WooCommerceRetiredTest extends TestCase
         $this->assertSame('completed', $order->fresh()->status);
         Http::assertNothingSent();
     }
+
+    public function test_old_orders_are_listed_together_with_the_new_store(): void
+    {
+        $this->withoutVite();
+        config(['services.woocommerce.retired' => true]);
+        foreach (['woocommerce' => '9000', 'web' => 'WEB-00001'] as $platform => $number) {
+            Order::create(['platform' => $platform, 'platform_order_id' => $number, 'status' => 'paid', 'total' => 1000, 'currency' => 'CLP', 'ordered_at' => now()]);
+        }
+
+        foreach (['web', 'woocommerce'] as $tab) {
+            $this->actingAs(User::factory()->create())->get("/orders?tab={$tab}")
+                ->assertInertia(fn ($page) => $page->where('tab', 'web')->has('orders.data', 2));
+        }
+
+        config(['services.woocommerce.retired' => false]);
+        $this->actingAs(User::factory()->create())->get('/orders?tab=web')->assertInertia(fn ($page) => $page->has('orders.data', 1));
+    }
 }

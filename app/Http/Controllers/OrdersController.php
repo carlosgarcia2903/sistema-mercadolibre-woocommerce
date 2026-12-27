@@ -24,6 +24,13 @@ class OrdersController extends Controller
     {
         $tab = $request->query('tab', 'woocommerce');
         $platform = in_array($tab, ['web', 'mercadolibre', 'falabella', 'paris', 'presencial', 'woocommerce'], true) ? $tab : 'woocommerce';
+        // Con WooCommerce retirado hay una sola tienda: sus órdenes antiguas se ven junto a las del sitio nuevo.
+        $wooRetired = (bool) config('services.woocommerce.retired');
+        if ($wooRetired && $platform === 'woocommerce') {
+            $tab = $platform = 'web';
+        }
+        $platforms = $wooRetired && $platform === 'web' ? ['web', 'woocommerce'] : [$platform];
+
         $filters = [
             'order_id' => trim((string) $request->query('order_id', '')),
             'date_from' => (string) $request->query('date_from', ''),
@@ -35,7 +42,7 @@ class OrdersController extends Controller
             'fulfillment' => (string) $request->query('fulfillment', ''),
         ];
 
-        $query = Order::query()->where('platform', $platform);
+        $query = Order::query()->whereIn('platform', $platforms);
 
         if ($filters['order_id'] !== '') {
             $query->where('platform_order_id', 'like', '%' . $filters['order_id'] . '%');
@@ -157,14 +164,16 @@ class OrdersController extends Controller
             );
         } else {
             // WooCommerce, Falabella, Paris y presencial: paginación estándar (sin packs)
-            $isMarketplace = in_array($platform, ['web', 'falabella', 'paris', 'presencial'], true);
             $orders = $query
                 ->with(['sales.product', 'latestMlPdf', 'webOrder.webpayTransactions'])
                 ->orderByDesc('ordered_at')
                 ->paginate(20)
                 ->withQueryString()
-                ->through(function ($order) use ($isMarketplace) {
+                ->through(function ($order) {
+                    $isMarketplace = $order->platform !== 'woocommerce';
+
                     return [
+                        'platform'               => $order->platform,
                         'id'                     => $order->id,
                         'pack_id'                => null,
                         'order_ids'              => [$order->platform_order_id],
@@ -217,7 +226,7 @@ class OrdersController extends Controller
         }
 
         $statusOptions = Order::query()
-            ->where('platform', $platform)
+            ->whereIn('platform', $platforms)
             ->whereNotNull('status')
             ->select('status')
             ->distinct()
@@ -234,7 +243,7 @@ class OrdersController extends Controller
             : collect();
 
         $fulfillmentCounts = Order::query()
-            ->where('platform', $platform)
+            ->whereIn('platform', $platforms)
             ->counted()
             ->selectRaw("fulfillment_status, COUNT(DISTINCT COALESCE(pack_id, CAST(id AS CHAR))) as total")
             ->groupBy('fulfillment_status')
@@ -247,7 +256,7 @@ class OrdersController extends Controller
                 'dispatched' => (int) ($fulfillmentCounts['dispatched'] ?? 0),
             ],
             'tab' => $tab,
-            'wooRetired' => (bool) config('services.woocommerce.retired'),
+            'wooRetired' => $wooRetired,
             'orders' => $orders,
             'filters' => $filters,
             'statusOptions' => $statusOptions,

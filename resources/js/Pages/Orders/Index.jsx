@@ -409,10 +409,15 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
     const { props } = usePage();
     const flash = props.flash || {};
 
-    const platform = PLATFORMS[tab] ?? PLATFORMS.woocommerce;
+    // Con WooCommerce retirado, la pestaña de la tienda pasa a llamarse «Sitio Web» e incluye sus órdenes antiguas.
+    const platforms = wooRetired ? { ...PLATFORMS, web: { ...PLATFORMS.web, label: 'Sitio Web', short: 'Sitio Web', emoji: '🛍️' } } : PLATFORMS;
+    const platform = platforms[tab] ?? platforms.woocommerce;
     const isMarketplace = tab === 'web' || tab === 'mercadolibre' || tab === 'falabella' || tab === 'paris' || tab === 'presencial';
 
     const [selectedOrder, setSelectedOrder] = useState(null);
+    // El detalle depende de la plataforma de la orden, no de la pestaña (la tienda unificada mezcla dos).
+    const detailTab = selectedOrder?.platform ?? tab;
+    const detailIsMarketplace = isMarketplace && detailTab !== 'woocommerce';
     const [syncing, setSyncing] = useState(null);
     const [pendingStatus, setPendingStatus] = useState(null);
     const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -604,8 +609,8 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
 
                     {/* Tab bar de plataformas — indicador animado */}
                     <div className="relative flex gap-1 rounded-2xl bg-gray-100 dark:bg-slate-800/60 p-1.5 w-full sm:w-fit overflow-x-auto">
-                        {ALL_TABS.map((key) => {
-                            const p = PLATFORMS[key];
+                        {ALL_TABS.filter((key) => !(wooRetired && key === 'woocommerce')).map((key) => {
+                            const p = platforms[key];
                             const active = tab === key;
                             return (
                                 <Link
@@ -876,7 +881,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             </td>
                                             {isMarketplace && (
                                                 <td className="py-2.5 px-4 text-right font-semibold text-green-700 dark:text-green-400">
-                                                    {formatMoney(o.total_received)}
+                                                    {o.total_received == null ? '—' : formatMoney(o.total_received)}
                                                 </td>
                                             )}
                                             {isMarketplace && (
@@ -911,7 +916,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             )}
                                             {tab !== 'presencial' && (
                                                 <td className="py-2.5 px-4">
-                                                    {tab === 'web' && o.status !== 'paid' ? <span className="text-gray-400">—</span> : (
+                                                    {(o.platform ?? tab) === 'web' && o.status !== 'paid' ? <span className="text-gray-400">—</span> : (
                                                         <FulfillmentControl
                                                             status={fulfillmentOverrides[o.id] ?? o.fulfillment_status}
                                                             busy={!!fulfillmentBusy[o.id]}
@@ -1004,7 +1009,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                 {/* Estado */}
                                 <div className="mt-3 flex items-center gap-3">
                                     <span className="text-violet-200 text-sm">Estado:</span>
-                                    {tab === 'woocommerce' ? (
+                                    {detailTab === 'woocommerce' ? (
                                         <>
                                             <select
                                                 value={pendingStatus ?? selectedOrder.status}
@@ -1041,7 +1046,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
 
                             <div className="p-6 space-y-5">
                                 {/* WooCommerce: Facturación + Envío/Retiro + Pago */}
-                                {tab === 'woocommerce' && selectedOrder.raw && (() => {
+                                {detailTab === 'woocommerce' && selectedOrder.raw && (() => {
                                     const raw = selectedOrder.raw;
                                     const shippingLine = raw.shipping_lines?.[0];
                                     const isPickup = shippingLine && shippingLine.method_id?.includes('pickup');
@@ -1188,7 +1193,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                 {/* Totales */}
                                 <div className="flex justify-end">
                                     <div className="w-72 rounded-xl overflow-hidden border border-gray-200 dark:border-slate-700 text-sm">
-                                        {tab === 'woocommerce' && selectedOrder.raw && (() => {
+                                        {detailTab === 'woocommerce' && selectedOrder.raw && (() => {
                                             const raw = selectedOrder.raw;
                                             const shippingLine = raw.shipping_lines?.[0];
                                             const isPickup = shippingLine?.method_id?.includes('pickup');
@@ -1210,7 +1215,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             );
                                         })()}
 
-                                        {isMarketplace && (
+                                        {detailIsMarketplace && (
                                             <>
                                                 <div className="flex justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-700">
                                                     <span className="text-gray-500">Subtotal</span>
@@ -1237,14 +1242,14 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                         )}
 
                                         <div className="flex justify-between px-4 py-2.5 bg-violet-700 text-white font-bold">
-                                            <span>{isMarketplace ? 'Total recibido' : 'Total'}</span>
-                                            <span>{formatMoney(isMarketplace ? selectedOrder.received_amount : selectedOrder.total)}</span>
+                                            <span>{detailIsMarketplace ? 'Total recibido' : 'Total'}</span>
+                                            <span>{formatMoney(detailIsMarketplace ? selectedOrder.received_amount : selectedOrder.total)}</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Nota del cliente */}
-                                {tab === 'woocommerce' && selectedOrder.raw?.customer_note && (
+                                {detailTab === 'woocommerce' && selectedOrder.raw?.customer_note && (
                                     <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-sm text-amber-800 dark:text-amber-300">
                                         <span className="font-semibold">Nota del cliente:</span> {selectedOrder.raw.customer_note}
                                     </div>
