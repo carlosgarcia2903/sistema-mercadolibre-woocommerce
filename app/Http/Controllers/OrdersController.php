@@ -132,14 +132,14 @@ class OrdersController extends Controller
                     'refunded_amount'        => array_sum(array_map(fn ($o) => (float) $o->refunded_amount, $packOrders)),
                     'claims'                 => collect($packOrders)->flatMap(fn ($o) => $o->claims)->unique('id')->map(fn ($c) => $c->present())->values(),
                     'fulfillment_status'     => $first->fulfillment_status ?? 'pending',
-                    'fulfillment_updated_at' => optional($first->fulfillment_updated_at)->toDateTimeString(),
+                    'fulfillment_updated_at' => $first->fulfillment_updated_at?->toIso8601String(),
                     'pack_order_count'       => count($packOrders),
                     'total'                  => $totalAmount,
                     'sale_fees'              => $saleFees,
                     'shipping_cost'          => $shippingCost,
                     'received_amount'        => $received,
                     'currency'               => $first->currency,
-                    'ordered_at'             => optional($first->ordered_at)->toDateTimeString(),
+                    'ordered_at'             => $this->orderDate($first),
                     'customer_name'          => $first->customer_name,
                     'raw'                    => null,
                     'delivery_status'        => $first->latestMlPdf?->shipment_status,
@@ -183,16 +183,16 @@ class OrdersController extends Controller
                         'refunded_amount'        => (float) $order->refunded_amount,
                         'claims'                 => [],
                         'fulfillment_status'     => $order->fulfillment_status ?? 'pending',
-                        'fulfillment_updated_at' => optional($order->fulfillment_updated_at)->toDateTimeString(),
+                        'fulfillment_updated_at' => $order->fulfillment_updated_at?->toIso8601String(),
                         'shipping_method'        => $order->platform === 'falabella' ? \App\Support\FalabellaShipping::describe($order->raw_json) : null,
-                        'confirmed_at'           => optional($order->confirmed_at)->toDateTimeString(),
+                        'confirmed_at'           => $order->confirmed_at?->toIso8601String(),
                         'confirmed_via'          => $order->confirmed_via,
                         'total'                  => $order->total,
                         'sale_fees'              => $isMarketplace ? (float) $order->sale_fees : 0,
                         'shipping_cost'          => $isMarketplace ? (float) $order->shipping_cost : 0,
                         'received_amount'        => $isMarketplace ? (float) $order->received_amount : null,
                         'currency'               => $order->currency,
-                        'ordered_at'             => optional($order->ordered_at)->toDateTimeString(),
+                        'ordered_at'             => $this->orderDate($order),
                         'customer_name'          => $order->customer_name,
                         'raw'                    => $order->raw_json,
                         'delivery_status'        => $order->latestMlPdf?->shipment_status,
@@ -462,5 +462,16 @@ class OrdersController extends Controller
             'ok' => true, 'message' => $res['message'], 'status' => $order->status, 'refunded_amount' => (float) $order->refunded_amount,
             'refundable' => $order->status === 'paid' ? (int) round($order->total - $order->refunded_amount) : null,
         ]);
+    }
+
+    /**
+     * Fecha de la venta para la pantalla. Estas plataformas se guardan en UTC y se envían con zona para que el navegador
+     * las muestre en hora local; Mercado Libre y Falabella quedan guardadas con la hora que informa su API.
+     */
+    protected function orderDate(Order $order): ?string
+    {
+        return in_array($order->platform, ['web', 'woocommerce', 'presencial'], true)
+            ? $order->ordered_at?->toIso8601String()
+            : $order->ordered_at?->toDateTimeString();
     }
 }

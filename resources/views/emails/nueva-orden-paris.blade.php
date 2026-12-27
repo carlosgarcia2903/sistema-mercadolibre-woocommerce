@@ -26,7 +26,7 @@
 <div class="wrapper">
     <div class="header">
         <h1>🔴 Nueva orden de Paris</h1>
-        <p>{{ now()->format('d/m/Y H:i') }} — orden #{{ $orden['order_id'] }} sincronizada</p>
+        <p>{{ now('America/Santiago')->format('d/m/Y H:i') }} — orden #{{ $orden['order_id'] }} sincronizada</p>
     </div>
 
     <div class="body">

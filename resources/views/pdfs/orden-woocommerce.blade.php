@@ -190,7 +190,7 @@
     @endif
 
     <div class="footer">
-        Documento generado por Sistema GYC — {{ now()->format('d/m/Y H:i') }}
+        Documento generado por Sistema GYC — {{ now('America/Santiago')->format('d/m/Y H:i') }}
     </div>
 </div>
 </body>

@@ -54,4 +54,13 @@ class WooCommerceRetiredTest extends TestCase
         $this->assertSame(2, Order::pendingFulfillmentByPlatform()['byPlatform']['web']);
         $this->assertArrayNotHasKey('woocommerce', Order::pendingFulfillmentByPlatform()['byPlatform']);
     }
+
+    public function test_store_order_dates_are_sent_with_their_time_zone(): void
+    {
+        $this->withoutVite();
+        Order::create(['platform' => 'web', 'platform_order_id' => 'WEB-00001', 'status' => 'paid', 'total' => 1000, 'currency' => 'CLP', 'ordered_at' => '2026-12-27 02:03:48']);
+
+        $this->actingAs(User::factory()->create())->get('/orders?tab=web')
+            ->assertInertia(fn ($page) => $page->where('orders.data.0.ordered_at', '2026-12-27T02:03:48+00:00'));
+    }
 }

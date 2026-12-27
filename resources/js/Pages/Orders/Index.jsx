@@ -849,7 +849,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                                     ? <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${falabellaStatusClass(o.status)}`}>{orderStatusLabel(o.status, tab)}</span>
                                                     : <span className={CANCELLED.includes((o.status || '').toLowerCase()) ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{orderStatusLabel(o.status, tab)}</span>}
                                                 {tab === 'falabella' && o.confirmed_at && (
-                                                    <div className="mt-1 text-[11px] font-medium text-sky-700 dark:text-sky-300" title={`Confirmada el ${new Date(o.confirmed_at.replace(' ', 'T')).toLocaleString('es-CL')}`}>
+                                                    <div className="mt-1 text-[11px] font-medium text-sky-700 dark:text-sky-300" title={`Confirmada el ${new Date(o.confirmed_at).toLocaleString('es-CL')}`}>
                                                         ✓ {o.confirmed_via === 'auto' ? 'Confirmada automáticamente' : 'Confirmada desde el sistema'}
                                                     </div>
                                                 )}
@@ -1000,7 +1000,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             </p>
                                         )}
                                         <p className="text-violet-200 text-sm mt-0.5">
-                                            {selectedOrder.ordered_at ? new Date(selectedOrder.ordered_at).toLocaleString() : '-'}
+                                            {selectedOrder.ordered_at ? new Date(selectedOrder.ordered_at).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
                                         </p>
                                     </div>
                                     <button onClick={() => setSelectedOrder(null)} className="text-violet-200 hover:text-white text-xl leading-none mt-1 transition-colors">✕</button>

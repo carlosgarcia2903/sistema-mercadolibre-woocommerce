@@ -28,7 +28,7 @@
 <div class="wrapper">
     <div class="header">
         <h1>🛒 Nuevas órdenes de MercadoLibre</h1>
-        <p>{{ now()->format('d/m/Y H:i') }} — {{ count($ordenes) }} orden(es) nueva(s) sincronizada(s)</p>
+        <p>{{ now('America/Santiago')->format('d/m/Y H:i') }} — {{ count($ordenes) }} orden(es) nueva(s) sincronizada(s)</p>
     </div>
 
     <div class="body">
