@@ -1219,8 +1219,21 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
                                             <>
                                                 <div className="flex justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-700">
                                                     <span className="text-gray-500">Subtotal</span>
-                                                    <span>{formatMoney(selectedOrder.total)}</span>
+                                                    <span>{formatMoney(selectedOrder.total - (selectedOrder.web?.shipping_charged ?? 0))}</span>
                                                 </div>
+                                                {/* Tienda propia: lo que pagó el cliente (productos + envío); abajo, lo que te queda. */}
+                                                {selectedOrder.web && (
+                                                    <>
+                                                        <div className="flex justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-700">
+                                                            <span className="text-gray-500">Envío</span>
+                                                            <span>{formatMoney(selectedOrder.web.shipping_charged)}</span>
+                                                        </div>
+                                                        <div className="flex justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-700 font-semibold">
+                                                            <span>Total pagado</span>
+                                                            <span>{formatMoney(selectedOrder.total)}</span>
+                                                        </div>
+                                                    </>
+                                                )}
                                                 {selectedOrder.sale_fees > 0 && (
                                                     <div className="flex justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-700">
                                                         <span className="text-gray-500">Cargos por venta</span>
