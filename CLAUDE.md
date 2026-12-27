@@ -257,6 +257,8 @@ Sincroniza órdenes de WooCommerce desde la API REST de WC.
 
 **Aviso por correo:** `NuevaOrdenWooCommerce` (con PDF) se envía **solo cuando la orden está pagada** (`processing` o `completed`, `SyncWooCommerce::PAID_STATUSES`), una sola vez (`orders.new_order_notified_at`, reclamada atómicamente; si el correo falla se reintenta en el siguiente sync). Las órdenes `pending`, `on-hold`, canceladas o fallidas no avisan, porque pueden no pagarse nunca.
 
+**Retirar WooCommerce:** con `WOOCOMMERCE_RETIRED=true` (tras reemplazar la tienda por el sitio nuevo) no hay sincronización (programada, manual ni por botón) y el cambio de estado de sus órdenes antiguas se guarda solo aquí (el correo de entrega sigue saliendo). Las órdenes se conservan. Antes: sincronizar el historial e importar el catálogo.
+
 ### Sync programado (scheduler)
 
 Definido en `routes/console.php`. Todos los syncs corren **cada 30 minutos** (`everyThirtyMinutes()`), trayendo órdenes desde las 00:00 del día anterior:

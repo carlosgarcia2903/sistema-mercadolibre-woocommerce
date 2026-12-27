@@ -405,7 +405,7 @@ function WebOrderBlock({ order, onSaved, onRefunded }) {
     );
 }
 
-export default function Index({ auth, orders, tab, filters = {}, statusOptions = [], deliveryStatusOptions = [], fulfillmentCounts = {} }) {
+export default function Index({ auth, orders, tab, filters = {}, statusOptions = [], deliveryStatusOptions = [], fulfillmentCounts = {}, wooRetired = false }) {
     const { props } = usePage();
     const flash = props.flash || {};
 
@@ -582,7 +582,7 @@ export default function Index({ auth, orders, tab, filters = {}, statusOptions =
 
                         <div className="flex items-center gap-1 rounded-2xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-sm">
                             <span className="hidden sm:inline pl-2 pr-1 text-xs font-medium text-gray-400">Sincronizar</span>
-                            {TAB_ORDER.map((key) => {
+                            {TAB_ORDER.filter((key) => !(wooRetired && key === 'woocommerce')).map((key) => {
                                 const p = PLATFORMS[key];
                                 const isSyncing = syncing === key;
                                 return (

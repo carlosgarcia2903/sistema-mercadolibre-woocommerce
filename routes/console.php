@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Sincronización incremental (desde las 00:00 de ayer) — cada 30 minutos
-Schedule::command('sync:woocommerce')->everyThirtyMinutes()->withoutOverlapping();
+Schedule::command('sync:woocommerce')->everyThirtyMinutes()->when(fn () => !config('services.woocommerce.retired'))->withoutOverlapping();
 Schedule::command('sync:mercadolibre')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('sync:falabella')->everyThirtyMinutes()->withoutOverlapping();
 // Órdenes del sitio: concilia con Mercado Pago (por si se pierde un aviso) y expira las impagas.

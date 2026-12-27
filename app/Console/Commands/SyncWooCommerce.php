@@ -22,6 +22,11 @@ class SyncWooCommerce extends Command
 
     public function handle(WooCommerceService $wc)
     {
+        if (config('services.woocommerce.retired')) {
+            $this->warn('WooCommerce está retirado (WOOCOMMERCE_RETIRED): no se sincroniza.');
+            return Command::SUCCESS;
+        }
+
         if (!config('services.woocommerce.url')) {
             $this->error('WOOCOMMERCE_URL is not set in .env');
             return Command::FAILURE;

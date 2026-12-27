@@ -39,6 +39,8 @@ return [
         'url' => env('WOOCOMMERCE_URL'),
         'key' => env('WOOCOMMERCE_KEY'),
         'secret' => env('WOOCOMMERCE_SECRET'),
+        // La tienda WooCommerce ya no existe: no se sincroniza y sus órdenes se gestionan solo aquí.
+        'retired' => (bool) env('WOOCOMMERCE_RETIRED', false),
     ],
 
     'mercadolibre' => [

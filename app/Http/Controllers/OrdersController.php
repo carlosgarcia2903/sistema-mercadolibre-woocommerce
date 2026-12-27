@@ -247,6 +247,7 @@ class OrdersController extends Controller
                 'dispatched' => (int) ($fulfillmentCounts['dispatched'] ?? 0),
             ],
             'tab' => $tab,
+            'wooRetired' => (bool) config('services.woocommerce.retired'),
             'orders' => $orders,
             'filters' => $filters,
             'statusOptions' => $statusOptions,
@@ -259,7 +260,9 @@ class OrdersController extends Controller
         $platform = $request->input('platform');
 
         try {
-            if ($platform === 'woocommerce') {
+            if ($platform === 'woocommerce' && config('services.woocommerce.retired')) {
+                return back()->with('success', 'La tienda WooCommerce está retirada: ya no se sincroniza.');
+            } elseif ($platform === 'woocommerce') {
                 Artisan::call('sync:woocommerce');
                 return back()->with('success', 'Sitio Web sincronizado correctamente.');
             } elseif ($platform === 'mercadolibre') {
@@ -331,10 +334,12 @@ class OrdersController extends Controller
         $newStatus = $request->input('status');
         $previousStatus = $order->status;
 
-        try {
-            $wc->updateOrderStatus($order->platform_order_id, $newStatus);
-        } catch (\Throwable $e) {
-            return response()->json(['error' => 'No se pudo actualizar en el Sitio Web: ' . $e->getMessage()], 500);
+        if (!config('services.woocommerce.retired')) {
+            try {
+                $wc->updateOrderStatus($order->platform_order_id, $newStatus);
+            } catch (\Throwable $e) {
+                return response()->json(['error' => 'No se pudo actualizar en el Sitio Web: ' . $e->getMessage()], 500);
+            }
         }
 
         $order->update(['status' => $newStatus]);
