@@ -380,7 +380,7 @@ function PagesTab({ pages, paths, errors }) {
     );
 }
 
-const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '', use_rates: false, rate_tier: 'S', bulk_over_units: 20, bulk_rate_tier: 'M', region_rates: {} };
+const EMPTY_SHIP = { name: '', description: '', price: 0, seller_cost: '', free_from: '', regions: '', communes: '', is_pickup: false, is_active: true, sort_order: '', use_rates: false, rate_tier: 'S', bulk_over_units: 30, bulk_rate_tier: 'M', region_rates: {} };
 const money = (v) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(v);
 
 function ShippingTab({ methods, errors, blueRates }) {

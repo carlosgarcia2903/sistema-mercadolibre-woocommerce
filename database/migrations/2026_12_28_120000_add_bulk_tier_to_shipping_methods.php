@@ -12,8 +12,8 @@ return new class extends Migration {
             $table->unsignedInteger('bulk_over_units')->nullable()->after('rate_tier');
             $table->string('bulk_rate_tier', 4)->nullable()->after('bulk_over_units');
         });
-        // Regla del negocio: con más de 20 unidades el pedido va en tramo M.
-        DB::table('shipping_methods')->whereNotNull('rate_tier')->update(['bulk_over_units' => 20, 'bulk_rate_tier' => 'M']);
+        // Regla del negocio: con más de 30 unidades el pedido va en tramo M.
+        DB::table('shipping_methods')->whereNotNull('rate_tier')->update(['bulk_over_units' => 30, 'bulk_rate_tier' => 'M']);
     }
 
     public function down(): void

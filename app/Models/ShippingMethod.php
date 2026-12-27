@@ -31,6 +31,17 @@ class ShippingMethod extends Model
         return $this->bulk_over_units !== null && $this->bulk_rate_tier && $units > $this->bulk_over_units ? $this->bulk_rate_tier : $this->rate_tier;
     }
 
+    /** Descripción para el cliente; si el pedido supera el umbral de unidades, explica por qué cambia el precio. */
+    public function descriptionFor(int $units): ?string
+    {
+        if (!$this->usesRates() || $this->tierFor($units) === $this->rate_tier) {
+            return $this->description;
+        }
+        $note = "Tarifa para pedidos de más de {$this->bulk_over_units} unidades (paquete más grande).";
+
+        return $this->description ? rtrim($this->description, '. ') . ". {$note}" : $note;
+    }
+
     /** Tarifa del tramo para esa región, o null si el método no llega ahí. */
     public function rateFor(?string $region, int $units = 0): ?int
     {

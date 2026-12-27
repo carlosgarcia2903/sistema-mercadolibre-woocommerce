@@ -38,7 +38,7 @@ class CheckoutController extends Controller
             ->filter(fn ($m) => !$m->usesRates() || ($f['region'] ?? null) !== null)
             ->filter(fn ($m) => !$filtering || $m->covers($f['region'] ?? null, $f['commune'] ?? null))
             ->map(fn ($m) => [
-                'id' => $m->id, 'name' => $m->name, 'description' => $m->description,
+                'id' => $m->id, 'name' => $m->name, 'description' => $m->descriptionFor((int) ($f['units'] ?? 0)),
                 'price' => isset($f['subtotal']) || $m->usesRates() ? $m->priceFor((int) ($f['subtotal'] ?? 0), $f['region'] ?? null, (int) ($f['units'] ?? 0)) : $m->price,
                 'base_price' => $m->usesRates() ? $m->rateFor($f['region'] ?? null, (int) ($f['units'] ?? 0)) : $m->price, 'free_from' => $m->free_from, 'is_pickup' => $m->is_pickup,
                 'regions' => $m->is_pickup ? [] : ($m->usesRates() ? array_keys($m->region_rates) : ($m->regions ?? [])), 'communes' => $m->is_pickup ? [] : ($m->communes ?? []),
