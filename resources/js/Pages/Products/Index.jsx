@@ -1,5 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Modal from '@/Components/Modal';
+import SortProductsModal from '@/Components/Catalog/SortProductsModal';
 import MergeColorsModal from '@/Components/Catalog/MergeColorsModal';
 import { ProductEditor, fmt, inputCls, statusStyle } from '@/Components/Catalog/ProductEditor';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -28,6 +29,7 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
     // La selección sobrevive a la búsqueda y a las páginas, para juntar productos repartidos.
     const [picked, setPicked] = useState([]);
     const [merging, setMerging] = useState(false);
+    const [sorting, setSorting] = useState(false);
     function removeProducts(list) {
         const what = list.length === 1 ? `«${list[0].name}»` : `${list.length} productos`;
         if (!confirm(`¿Eliminar ${what} con sus fotos, tallas y stock? No se puede deshacer.`)) return;
@@ -80,6 +82,9 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
+                        {catalogMode && (
+                            <button onClick={() => setSorting(true)} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800">↕ Ordenar</button>
+                        )}
                         <Link href={route('categories.index')} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800">Categorías</Link>
                         <button
                             onClick={createManual}
@@ -261,6 +266,8 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                     )}
                 </div>
             </div>
+
+            {sorting && <SortProductsModal onClose={() => setSorting(false)} />}
 
             {merging && (
                 <MergeColorsModal products={picked} errors={errors} onClose={() => setMerging(false)} onDone={() => { setMerging(false); setPicked([]); }} />

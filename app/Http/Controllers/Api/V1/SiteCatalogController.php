@@ -61,7 +61,8 @@ class SiteCatalogController extends Controller
             'price_asc' => $query->orderBy('price_min')->orderBy('name'),
             'price_desc' => $query->orderByDesc('price_min')->orderBy('name'),
             'featured' => $this->orderFeatured($query, $category),
-            default => $query->orderByDesc('updated_at')->orderByDesc('id'),
+            // Orden manual del dueño; los que aún no tienen posición (nuevos) van primero.
+            default => $query->orderBy('site_position')->orderByDesc('updated_at')->orderByDesc('id'),
         };
 
         $page = $query->paginate((int) ($f['per_page'] ?? config('site.per_page')));
@@ -133,6 +134,7 @@ class SiteCatalogController extends Controller
         $query->orderByRaw("coalesce((select max(cp.is_featured) {$row}), 0) desc", $bind)
             ->orderByRaw("(select min(cp.position) {$row}) is null asc", $bind)
             ->orderByRaw("(select min(cp.position) {$row}) asc", $bind)
+            ->orderBy('site_position')
             ->orderByDesc('updated_at')->orderByDesc('id');
     }
 

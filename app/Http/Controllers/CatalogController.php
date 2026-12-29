@@ -155,6 +155,34 @@ class CatalogController extends Controller
         return back()->with('success', 'Producto eliminado.');
     }
 
+    /** Todos los productos no archivados en el orden del sitio, para arrastrarlos. */
+    public function positions()
+    {
+        return response()->json(['data' => Product::catalog()->where('status', '!=', 'archived')->with('images')
+            ->orderBy('site_position')->orderByDesc('updated_at')->orderByDesc('id')->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'status' => $p->status,
+                'cover' => ($i = $p->images->first()) ? \App\Support\CatalogPresenter::photo($i) : null,
+            ])]);
+    }
+
+    public function savePositions(Request $request)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer', 'distinct']]);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            foreach ($data['ids'] as $index => $id) {
+                // Sin Eloquent: reordenar no debe cambiar `updated_at`.
+                \Illuminate\Support\Facades\DB::table('products')->where('id', $id)
+                    ->where('source', Product::SOURCE_CATALOG)->update(['site_position' => $index + 1]);
+            }
+        });
+
+        return back()->with('success', 'Orden guardado. En la tienda puede tardar unos 5 minutos en verse.');
+    }
+
     /** Elimina varios productos seleccionados en la lista. */
     public function destroyMany(Request $request)
     {

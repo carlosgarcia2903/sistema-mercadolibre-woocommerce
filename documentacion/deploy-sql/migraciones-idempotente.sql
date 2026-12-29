@@ -1172,3 +1172,9 @@ SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 
 SET @sql := IF(@c = 0, 'ALTER TABLE product_images ADD COLUMN color VARCHAR(60) NULL AFTER path', 'SELECT 1');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 INSERT INTO migrations (migration, batch) SELECT '2026_12_29_120000_add_color_to_product_images', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_29_120000_add_color_to_product_images');
+
+-- Orden manual de los productos en el sitio
+SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'products' AND column_name = 'site_position');
+SET @sql := IF(@c = 0, 'ALTER TABLE products ADD COLUMN site_position INT UNSIGNED NULL, ADD INDEX products_site_position_index (site_position)', 'SELECT 1');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_29_130000_add_site_position_to_products', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_29_130000_add_site_position_to_products');

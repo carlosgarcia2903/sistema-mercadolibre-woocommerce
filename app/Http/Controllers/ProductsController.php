@@ -36,6 +36,7 @@ class ProductsController extends Controller
             ->with(['images', 'categories', 'variants' => fn ($v) => $v->orderBy('sort_order')->orderBy('id')])
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('slug', 'like', "%{$q}%")->orWhere('sku', 'like', "%{$q}%")))
             ->when($status, fn ($w) => $w->where('status', $status))
+            ->orderBy('site_position')
             ->orderBy('name')
             ->paginate(25)
             ->withQueryString()

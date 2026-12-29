@@ -82,6 +82,20 @@ class ProductColorsTest extends TestCase
         Storage::disk('public')->assertMissing("catalog/{$a->id}/a.jpg");
     }
 
+    public function test_the_site_follows_the_order_set_by_the_owner(): void
+    {
+        Storage::fake('public');
+        config(['site.api_token' => 'secreto', 'site.hide_out_of_stock' => false]);
+        $a = $this->product('uno');
+        $b = $this->product('dos');
+        $c = $this->product('tres');
+
+        $this->actingAs(User::factory()->create())->post('/catalogo/positions', ['ids' => [$b->id, $c->id, $a->id]])->assertSessionHasNoErrors();
+
+        $slugs = $this->withToken('secreto')->getJson('/api/v1/products?sort=newest')->assertOk()->json('data.*.slug');
+        $this->assertSame(['dos', 'tres', 'uno'], $slugs);
+    }
+
     public function test_adds_a_color_with_the_same_sizes(): void
     {
         Storage::fake('public');
