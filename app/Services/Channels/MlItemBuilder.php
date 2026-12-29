@@ -32,7 +32,7 @@ class MlItemBuilder
 
         $errors = [];
         $items = [];
-        $pictures = null;
+        $byColor = [];
 
         // Lo ya publicado no se reconstruye: una variante agotada después de publicarse no debe bloquear el resto.
         $published = ChannelListing::where(['product_id' => $product->id, 'platform' => 'mercadolibre'])
@@ -57,7 +57,7 @@ class MlItemBuilder
                 continue;
             }
 
-            $pictures ??= $this->pictures->pictures($product, (int) $rules['max_pictures']);
+            $pictures = $byColor[(string) $variant->color] ??= $this->pictures->pictures($product, (int) $rules['max_pictures'], $variant->color);
 
             $items[$variant->id] = [
                 'family_name' => $ml['family_name'],

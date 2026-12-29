@@ -147,6 +147,9 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('/catalogo', [CatalogController::class, 'index'])->name('catalog.index');
     Route::post('/catalogo/products', [CatalogController::class, 'store'])->name('catalog.products.store');
+    Route::post('/catalogo/merge-colors', [CatalogController::class, 'mergeColors'])->name('catalog.merge-colors');
+    Route::post('/catalogo/products/{product}/colors', [CatalogController::class, 'storeColor'])->name('catalog.colors.store');
+    Route::patch('/catalogo/products/{product}/colors', [CatalogController::class, 'colorHex'])->name('catalog.colors.hex');
     Route::patch('/catalogo/products/{product}', [CatalogController::class, 'update'])->name('catalog.products.update');
     Route::patch('/catalogo/products/{product}/status', [CatalogController::class, 'status'])->name('catalog.products.status');
     Route::delete('/catalogo/products/{product}', [CatalogController::class, 'destroy'])->name('catalog.products.destroy');

@@ -36,9 +36,9 @@ class MlPictureResolver
     }
 
     /** @return array<int, array{source?: string, id?: string}> */
-    public function pictures(Product $product, int $max): array
+    public function pictures(Product $product, int $max, ?string $color = null): array
     {
-        $images = $product->images->take($max);
+        $images = $product->imagesFor($color)->take($max);
         if ($images->isEmpty()) {
             throw new PublishBlockedException('El producto no tiene fotos: adjunta al menos una en el chat.');
         }

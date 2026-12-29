@@ -162,10 +162,11 @@ class CatalogController extends Controller
         $request->validate([
             'images' => ['required', 'array', 'min:1'],
             'images.*' => ['file', 'max:' . config('catalog.images.max_kb')],
+            'color' => ['nullable', 'string', 'max:60'],
         ]);
 
         foreach ($request->file('images') as $file) {
-            $this->images->store($product, $file);
+            $this->images->store($product, $file, $request->input('color') ?: null);
         }
 
         return back()->with('success', 'Fotos subidas.');
@@ -194,8 +195,16 @@ class CatalogController extends Controller
     {
         $this->ensureCatalog($image->product);
 
-        $data = $request->validate(['alt_text' => ['nullable', 'string', 'max:255']]);
-        $image->update(['alt_text' => $data['alt_text'] ?: null]);
+        $data = $request->validate([
+            'alt_text' => ['nullable', 'string', 'max:255'],
+            'color' => ['nullable', 'string', 'max:60'],
+        ]);
+        if ($request->has('alt_text')) {
+            $image->update(['alt_text' => $data['alt_text'] ?: null]);
+        }
+        if ($request->has('color')) {
+            $this->images->setColor($image->product, $image, $data['color'] ?: null);
+        }
 
         return back();
     }
@@ -207,6 +216,59 @@ class CatalogController extends Controller
         $this->images->delete($image);
 
         return back()->with('success', 'Foto eliminada.');
+    }
+
+    /** Tono del puntito de un color en este producto. */
+    public function colorHex(Request $request, Product $product)
+    {
+        $this->ensureCatalog($product);
+
+        $data = $request->validate([
+            'color' => ['required', 'string', 'max:60'],
+            'hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+        $attrs = (array) $product->attributes;
+        $attrs['colors'][Str::slug($data['color'])] = strtoupper($data['hex']);
+        $product->update(['attributes' => $attrs]);
+
+        return back()->with('success', 'Tono actualizado.');
+    }
+
+    /** Agrega un color con las mismas tallas y precios del producto, sin stock. */
+    public function storeColor(Request $request, Product $product)
+    {
+        $this->ensureCatalog($product);
+
+        $color = trim((string) $request->validate(['color' => ['required', 'string', 'max:60']])['color']);
+        $variants = $product->variants()->orderBy('sort_order')->orderBy('id')->get();
+
+        if ($variants->contains(fn ($v) => Str::slug($v->color) === Str::slug($color))) {
+            return back()->withErrors(['size' => 'Ese color ya existe.']);
+        }
+        if ($variants->isEmpty()) {
+            return back()->withErrors(['size' => 'Primero agrega una talla con su precio.']);
+        }
+
+        $order = (int) $variants->max('sort_order');
+        foreach ($variants->unique('size') as $v) {
+            $product->variants()->create(['size' => $v->size, 'color' => $color, 'sale_price' => $v->sale_price, 'stock' => 0, 'sort_order' => ++$order]);
+        }
+
+        return back()->with('success', "Color {$color} agregado. Carga su stock y sus fotos.");
+    }
+
+    public function mergeColors(Request $request, \App\Services\Catalog\ColorMerger $merger)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'items' => ['required', 'array', 'min:2', 'max:40'],
+            'items.*.product_id' => ['required', 'integer', 'distinct'],
+            'items.*.color' => ['required', 'string', 'max:60'],
+        ]);
+
+        $product = $merger->merge($data['items'], $data['name']);
+
+        return back()->with('success', "Productos unidos en «{$product->name}». Revisa su descripción: aún puede nombrar un solo color.");
     }
 
     public function storeVariant(Request $request, Product $product)

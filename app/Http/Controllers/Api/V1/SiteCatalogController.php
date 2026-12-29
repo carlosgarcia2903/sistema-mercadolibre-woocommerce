@@ -79,10 +79,11 @@ class SiteCatalogController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $product = $this->catalog->visible()
-            ->with(['images', 'categories', 'variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
-            ->where('slug', $slug)
-            ->first();
+        $with = ['images', 'categories', 'variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')];
+        // Una dirección antigua (productos unidos por color) devuelve el producto actual; el sitio
+        // redirige cuando `data.slug` no es el que pidió.
+        $product = $this->catalog->visible()->with($with)->where('slug', $slug)->first()
+            ?? $this->catalog->visible()->with($with)->whereJsonContains('attributes->previous_slugs', $slug)->first();
 
         if (!$product) {
             return response()->json(['message' => 'Producto no encontrado.'], 404);

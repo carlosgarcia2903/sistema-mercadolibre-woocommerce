@@ -1166,3 +1166,9 @@ PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 SET @sql := IF(@c = 0, "UPDATE shipping_methods SET bulk_over_units = 30, bulk_rate_tier = 'M' WHERE rate_tier IS NOT NULL", 'SELECT 1');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 INSERT INTO migrations (migration, batch) SELECT '2026_12_28_120000_add_bulk_tier_to_shipping_methods', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_28_120000_add_bulk_tier_to_shipping_methods');
+
+-- Color de cada foto (un producto con variantes de color)
+SET @c := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'product_images' AND column_name = 'color');
+SET @sql := IF(@c = 0, 'ALTER TABLE product_images ADD COLUMN color VARCHAR(60) NULL AFTER path', 'SELECT 1');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_29_120000_add_color_to_product_images', (SELECT COALESCE(MAX(batch),0) FROM (SELECT batch FROM migrations) m) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE migration = '2026_12_29_120000_add_color_to_product_images');

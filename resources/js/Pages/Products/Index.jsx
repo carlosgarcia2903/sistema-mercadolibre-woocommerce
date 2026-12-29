@@ -1,5 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Modal from '@/Components/Modal';
+import MergeColorsModal from '@/Components/Catalog/MergeColorsModal';
 import { ProductEditor, fmt, inputCls, statusStyle } from '@/Components/Catalog/ProductEditor';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
@@ -24,6 +25,10 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
     const { flash, errors } = usePage().props;
     const [creating, setCreating] = useState(false);
     const [editingId, setEditingId] = useState(null);
+    // La selección sobrevive a la búsqueda y a las páginas, para juntar productos repartidos.
+    const [picked, setPicked] = useState([]);
+    const [merging, setMerging] = useState(false);
+    const toggle = (p) => setPicked((list) => list.some((x) => x.id === p.id) ? list.filter((x) => x.id !== p.id) : [...list, { id: p.id, name: p.name }]);
     const [q, setQ] = useState(filters.q || '');
     const first = useRef(true);
     const editing = catalogMode ? products.data.find((p) => p.id === editingId) || null : null;
@@ -120,10 +125,18 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                                     ))}
                                 </div>
                             </div>
+                            {picked.length > 0 && (
+                                <div className="px-5 py-2 flex flex-wrap items-center gap-3 bg-violet-50 dark:bg-slate-800 text-sm text-gray-700 dark:text-gray-200">
+                                    <span>{picked.length} seleccionados</span>
+                                    <button onClick={() => setMerging(true)} disabled={picked.length < 2} className="px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-medium disabled:opacity-50">Unir como colores</button>
+                                    <button onClick={() => setPicked([])} className="text-xs underline">Quitar selección</button>
+                                </div>
+                            )}
                             <div className="overflow-x-auto">
                                 <table className="min-w-full text-sm">
                                     <thead>
                                         <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 bg-gray-50/80 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800">
+                                            <th className="py-3 pl-5 w-8" />
                                             <th className="py-3 px-5 w-16">Foto</th>
                                             <th className="py-3 px-4">Nombre</th>
                                             <th className="py-3 px-4">Categorías</th>
@@ -136,10 +149,13 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                                     </thead>
                                     <tbody>
                                         {products.data.length === 0 && (
-                                            <tr><td colSpan={8} className="py-12 text-center text-gray-400">No hay productos con ese filtro.</td></tr>
+                                            <tr><td colSpan={9} className="py-12 text-center text-gray-400">No hay productos con ese filtro.</td></tr>
                                         )}
                                         {products.data.map((p) => (
                                             <tr key={p.id} onClick={() => setEditingId(p.id)} className="border-b border-gray-50 dark:border-slate-800/60 hover:bg-gray-50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors">
+                                                <td className="py-2 pl-5" onClick={(e) => e.stopPropagation()}>
+                                                    <input type="checkbox" checked={picked.some((x) => x.id === p.id)} onChange={() => toggle(p)} aria-label={`Seleccionar ${p.name}`} />
+                                                </td>
                                                 <td className="py-2 px-5">
                                                     {p.cover_url ? <img src={p.cover_url} alt="" className="w-10 h-10 rounded-lg object-cover bg-gray-100" /> : <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-slate-800" />}
                                                 </td>
@@ -160,7 +176,7 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                             {products.links.length > 3 && (
                                 <div className="px-5 py-4 border-t border-gray-100 dark:border-slate-800 flex flex-wrap gap-1.5">
                                     {products.links.map((link, i) => (
-                                        <Link key={i} href={link.url || '#'} preserveScroll
+                                        <Link key={i} href={link.url || '#'} preserveScroll preserveState
                                             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${link.active ? 'bg-gray-900 text-white dark:bg-indigo-500' : 'bg-gray-50 dark:bg-slate-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-700'} ${!link.url ? 'opacity-40 pointer-events-none' : ''}`}
                                             dangerouslySetInnerHTML={{ __html: link.label }} />
                                     ))}
@@ -233,6 +249,10 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                     )}
                 </div>
             </div>
+
+            {merging && (
+                <MergeColorsModal products={picked} errors={errors} onClose={() => setMerging(false)} onDone={() => { setMerging(false); setPicked([]); }} />
+            )}
 
             <Modal show={!!editing} onClose={() => setEditingId(null)} maxWidth="4xl">
                 {editing && (

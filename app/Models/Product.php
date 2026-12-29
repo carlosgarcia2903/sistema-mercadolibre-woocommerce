@@ -62,4 +62,12 @@ class Product extends Model
     {
         return $query->where('source', self::SOURCE_CATALOG);
     }
+
+    /** Fotos que corresponden a un color: las suyas y las generales; todas si el color no tiene. */
+    public function imagesFor(?string $color)
+    {
+        $match = $this->images->filter(fn ($i) => !$i->color || $i->color === $color)->values();
+
+        return (string) $color === '' || $match->isEmpty() ? $this->images : $match;
+    }
 }

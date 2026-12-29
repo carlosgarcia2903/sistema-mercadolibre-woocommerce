@@ -47,7 +47,10 @@ class WooCommerceImporter
             $label = "#{$wcProduct['id']} " . $this->text($wcProduct['name'] ?? '');
             $existing = $this->existing((int) $wcProduct['id']);
 
-            if ($existing && !$opts['update']) {
+            // Un producto unido por colores (o absorbido por otro) ya no se parece al de WooCommerce: no se toca.
+            $merged = $existing && (isset($existing->attributes['merged_into']) || isset($existing->attributes['previous_slugs']));
+
+            if ($existing && (!$opts['update'] || $merged)) {
                 $report['skipped']++;
                 $say("= {$label} (ya importado)");
                 continue;

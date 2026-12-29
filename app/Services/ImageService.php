@@ -17,7 +17,7 @@ class ImageService
         return Storage::disk(config('catalog.image_disk'));
     }
 
-    public function store(Product $product, UploadedFile $file): ProductImage
+    public function store(Product $product, UploadedFile $file, ?string $color = null): ProductImage
     {
         $cfg = config('catalog.images');
 
@@ -27,15 +27,41 @@ class ImageService
 
         $img = $this->normalize($file);
 
-        $path = "catalog/{$product->id}/" . Str::uuid() . '.jpg';
+        $path = $this->fileName($product, $color);
         $this->disk()->put($path, $img['jpeg'], 'public');
 
         return $product->images()->create([
             'path' => $path,
+            'color' => $color,
+            'alt_text' => $color ? "{$product->name} color {$color}" : null,
             'sort_order' => (int) $product->images()->max('sort_order') + 1,
             'width' => $img['width'],
             'height' => $img['height'],
         ]);
+    }
+
+    /** Nombre del archivo con producto y color: ayuda a que la foto aparezca en búsquedas. */
+    protected function fileName(Product $product, ?string $color): string
+    {
+        $name = $color ? Str::limit($product->slug ?: Str::slug($product->name), 80, '') . '-' . Str::slug($color) . '-' . Str::lower(Str::random(6)) : (string) Str::uuid();
+
+        return "catalog/{$product->id}/{$name}.jpg";
+    }
+
+    /** Asigna el color de una foto, renombra el archivo y completa el texto alternativo si estaba vacío. */
+    public function setColor(Product $product, ProductImage $image, ?string $color): void
+    {
+        $generated = $image->color ? "{$product->name} color {$image->color}" : null;
+        $changes = ['color' => $color];
+        if (!$image->alt_text || $image->alt_text === $generated) {
+            $changes['alt_text'] = $color ? "{$product->name} color {$color}" : null;
+        }
+        if ($color && $this->disk()->exists($image->path)) {
+            $path = $this->fileName($product, $color);
+            $this->disk()->move($image->path, $path);
+            $changes['path'] = $path;
+        }
+        $image->update($changes);
     }
 
     /**

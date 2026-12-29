@@ -5,6 +5,7 @@ namespace App\Services\Site;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\Colors;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,7 @@ class SiteCatalog
             'price_to' => $prices ? max($prices) : null,
             'in_stock' => $p->variants->contains(fn ($v) => $v->stock > 0),
             'image' => $cover ? $this->image($p, $cover) : null,
+            'colors' => $this->colors($p),
             'canonical_path' => $this->canonicalPath($p),
             'updated_at' => $p->updated_at?->toIso8601String(),
         ];
@@ -93,6 +95,21 @@ class SiteCatalog
                 'json_ld' => $this->jsonLd($p),
             ],
         ];
+    }
+
+    /** Un «puntito» por color, con la foto a la que debe cambiar la tarjeta. */
+    protected function colors(Product $p): array
+    {
+        return collect(Colors::of($p))->map(function (string $name) use ($p) {
+            $photo = $p->images->firstWhere('color', $name);
+
+            return [
+                'name' => $name,
+                'hex' => Colors::hex($p, $name),
+                'in_stock' => $p->variants->contains(fn ($v) => $v->color === $name && $v->stock > 0),
+                'image' => $photo ? $this->image($p, $photo) : null,
+            ];
+        })->all();
     }
 
     /** Datos estructurados schema.org/Product listos para incrustar en la ficha. */
@@ -223,6 +240,7 @@ class SiteCatalog
             'alt' => $image->alt_text ?: $p->name,
             'width' => $image->width,
             'height' => $image->height,
+            'color' => $image->color,
         ];
     }
 }

@@ -306,13 +306,15 @@ function PhotosTab({ product, options, errors }) {
     const [items, setItems] = useState(product.images);
     const [uploading, setUploading] = useState(false);
     const fileRef = useRef(null);
+    const [uploadColor, setUploadColor] = useState('');
+    const colors = (product.colors || []).map((c) => c.name);
 
     useEffect(() => setItems(product.images), [product.images]);
 
     function upload(files) {
         if (!files.length) return;
         setUploading(true);
-        router.post(route('catalog.images.store', product.id), { images: Array.from(files) }, {
+        router.post(route('catalog.images.store', product.id), { images: Array.from(files), color: uploadColor }, {
             forceFormData: true,
             preserveScroll: true,
             preserveState: true,
@@ -342,6 +344,12 @@ function PhotosTab({ product, options, errors }) {
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
+                {colors.length > 0 && (
+                    <select className={`${inputCls} !w-auto`} value={uploadColor} onChange={(e) => setUploadColor(e.target.value)}>
+                        <option value="">Fotos generales (sin color)</option>
+                        {colors.map((c) => <option key={c} value={c}>Fotos del color {c}</option>)}
+                    </select>
+                )}
                 <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => upload(e.target.files)} className="text-sm" disabled={uploading || product.images.length >= options.maxImages} />
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                     {uploading ? 'Subiendo…' : `${product.images.length}/${options.maxImages} fotos · mínimo ${options.minSide}x${options.minSide} px · se guardan como JPG (máx. 2000 px)`}
@@ -362,7 +370,18 @@ function PhotosTab({ product, options, errors }) {
                                     {idx === 0 && <span className="absolute left-1 top-1 text-[10px] px-1.5 py-0.5 rounded bg-brand-500 text-white">Principal</span>}
                                     <button onClick={() => remove(img.id)} className="absolute right-1 top-1 w-6 h-6 rounded-full bg-black/60 text-white text-xs hover:bg-red-600" title="Eliminar">✕</button>
                                 </div>
+                                {colors.length > 0 && (
+                                    <select
+                                        value={img.color || ''}
+                                        onChange={(e) => router.patch(route('catalog.images.update', img.id), { color: e.target.value }, { preserveScroll: true, preserveState: true })}
+                                        className={`${inputCls} mt-1 !text-xs`}
+                                    >
+                                        <option value="">Sin color</option>
+                                        {colors.map((c) => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                )}
                                 <input
+                                    key={img.alt_text}
                                     defaultValue={img.alt_text || ''}
                                     onBlur={(e) => saveAlt(img.id, e.target.value, img.alt_text)}
                                     placeholder="Texto alternativo (SEO)"
@@ -399,6 +418,8 @@ function VariantsTab({ product, errors }) {
             {errors?.sale_price && <p className="text-sm text-red-500">{errors.sale_price}</p>}
             {errors?.stock && <p className="text-sm text-red-500">{errors.stock}</p>}
 
+            <ColorsBlock product={product} />
+
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead>
@@ -431,6 +452,42 @@ function VariantsTab({ product, errors }) {
             <p className="text-xs text-gray-500 dark:text-gray-400">
                 Cada combinación talla + color es una variante. En Mercado Libre cada una se publica como un ítem propio. El costo se sigue ingresando en Inventario.
             </p>
+        </div>
+    );
+}
+
+function ColorsBlock({ product }) {
+    const [name, setName] = useState('');
+    const opts = { preserveScroll: true, preserveState: true };
+
+    function add(e) {
+        e.preventDefault();
+        if (name.trim()) router.post(route('catalog.colors.store', product.id), { color: name }, { ...opts, onSuccess: () => setName('') });
+    }
+
+    return (
+        <div className="rounded-xl bg-gray-50 dark:bg-slate-800/60 p-4 space-y-3">
+            <p className="text-sm font-medium">Colores (los puntitos del sitio)</p>
+            {(product.colors || []).length > 0 && (
+                <div className="flex flex-wrap gap-3">
+                    {product.colors.map((c) => (
+                        <label key={c.name + c.hex} className="flex items-center gap-1.5 text-xs">
+                            <input
+                                type="color"
+                                defaultValue={c.hex || '#cccccc'}
+                                onBlur={(e) => e.target.value.toUpperCase() !== (c.hex || '#CCCCCC').toUpperCase() && router.patch(route('catalog.colors.hex', product.id), { color: c.name, hex: e.target.value }, opts)}
+                                className="w-8 h-8 rounded-full border-0 bg-transparent cursor-pointer"
+                            />
+                            {c.name}
+                        </label>
+                    ))}
+                </div>
+            )}
+            <form onSubmit={add} className="flex gap-2">
+                <input className={`${inputCls} sm:max-w-xs`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nuevo color, ej: Naranjo" />
+                <button type="submit" className="px-3 rounded-lg border border-gray-300 dark:border-slate-600 text-sm">Agregar color</button>
+            </form>
+            <p className="text-[11px] text-gray-400">Se crea con las mismas tallas y precios, sin stock. Las fotos de cada color se asignan en la pestaña Fotos.</p>
         </div>
     );
 }

@@ -343,3 +343,10 @@ Al guardar menús, home, ajustes, una categoría (datos, orden o destacados) o u
 
 ## Envío según cantidad
 `GET /shipping-methods` acepta `units` (total de unidades del carro) para mostrar el precio correcto cuando un método cambia de tramo con muchos productos. El cobro siempre lo calcula el sistema desde los ítems.
+
+## Colores
+
+- Listado y ficha traen `colors`: `[{name, hex, in_stock, image}]` (`image` = primera foto del color o `null`).
+- Cada elemento de `images` trae `color` (`null` = foto general).
+- Si productos separados por color se unieron, `GET /products/{slug-antiguo}` devuelve el producto actual: cuando `data.slug` difiere del pedido, redirigir (301/308) a `data.canonical_path`.
+

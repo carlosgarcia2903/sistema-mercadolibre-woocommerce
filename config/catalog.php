@@ -9,7 +9,7 @@ return [
     'images' => [
         'min_side' => 500,
         'max_side' => 2000,
-        'max_per_product' => 12,
+        'max_per_product' => 60, // un producto con muchos colores junta las fotos de todos
         'max_kb' => 8192,
         'jpeg_quality' => 88,
     ],

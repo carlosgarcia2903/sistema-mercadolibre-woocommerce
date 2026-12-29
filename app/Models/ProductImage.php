@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductImage extends Model
 {
-    protected $fillable = ['product_id', 'path', 'sort_order', 'alt_text', 'width', 'height'];
+    protected $fillable = ['product_id', 'path', 'color', 'sort_order', 'alt_text', 'width', 'height'];
 
     public function product()
     {
