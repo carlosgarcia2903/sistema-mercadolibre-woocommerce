@@ -69,6 +69,19 @@ class ProductColorsTest extends TestCase
         $this->actingAs($user)->post("/catalogo/products/{$target->id}/images/from-bank", ['paths' => ['../.env']])->assertSessionHasErrors('images');
     }
 
+    public function test_deletes_the_selected_products(): void
+    {
+        Storage::fake('public');
+        $a = $this->product('uno');
+        $b = $this->product('dos');
+        $keep = $this->product('tres');
+
+        $this->actingAs(User::factory()->create())->post('/catalogo/delete-products', ['ids' => [$a->id, $b->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame([$keep->id], Product::catalog()->pluck('id')->all());
+        Storage::disk('public')->assertMissing("catalog/{$a->id}/a.jpg");
+    }
+
     public function test_adds_a_color_with_the_same_sizes(): void
     {
         Storage::fake('public');

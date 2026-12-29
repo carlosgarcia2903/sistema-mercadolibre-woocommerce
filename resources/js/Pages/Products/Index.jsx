@@ -28,6 +28,14 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
     // La selección sobrevive a la búsqueda y a las páginas, para juntar productos repartidos.
     const [picked, setPicked] = useState([]);
     const [merging, setMerging] = useState(false);
+    function removeProducts(list) {
+        const what = list.length === 1 ? `«${list[0].name}»` : `${list.length} productos`;
+        if (!confirm(`¿Eliminar ${what} con sus fotos, tallas y stock? No se puede deshacer.`)) return;
+        router.post(route('catalog.products.destroy-many'), { ids: list.map((p) => p.id) }, {
+            preserveScroll: true, preserveState: true,
+            onSuccess: () => setPicked((now) => now.filter((x) => !list.some((p) => p.id === x.id))),
+        });
+    }
     const toggle = (p) => setPicked((list) => list.some((x) => x.id === p.id) ? list.filter((x) => x.id !== p.id) : [...list, { id: p.id, name: p.name }]);
     const [q, setQ] = useState(filters.q || '');
     const first = useRef(true);
@@ -129,6 +137,7 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                                 <div className="px-5 py-2 flex flex-wrap items-center gap-3 bg-violet-50 dark:bg-slate-800 text-sm text-gray-700 dark:text-gray-200">
                                     <span>{picked.length} seleccionados</span>
                                     <button onClick={() => setMerging(true)} disabled={picked.length < 2} className="px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-medium disabled:opacity-50">Unir como colores</button>
+                                    <button onClick={() => removeProducts(picked)} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700">Eliminar</button>
                                     <button onClick={() => setPicked([])} className="text-xs underline">Quitar selección</button>
                                 </div>
                             )}
@@ -167,7 +176,10 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                                                 <td className="py-2 px-4 text-right text-gray-600 dark:text-gray-300">{p.variants.length}</td>
                                                 <td className="py-2 px-4 text-right text-gray-600 dark:text-gray-300">{p.stock}</td>
                                                 <td className="py-2 px-4"><span className={`text-xs px-2 py-0.5 rounded ${statusStyle[p.status] || statusStyle.draft}`}>{options.statuses?.[p.status] || p.status}</span></td>
-                                                <td className="py-2 px-4 text-right text-violet-600 text-sm font-medium">Editar</td>
+                                                <td className="py-2 px-4 text-right text-sm font-medium whitespace-nowrap">
+                                                    <span className="text-violet-600">Editar</span>
+                                                    <button onClick={(e) => { e.stopPropagation(); removeProducts([p]); }} className="ml-3 text-red-500 hover:text-red-700">Eliminar</button>
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>

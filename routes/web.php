@@ -150,6 +150,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/banco-imagenes', [\App\Http\Controllers\ImageBankController::class, 'index'])->name('images.index');
     Route::get('/banco-imagenes/lista', [\App\Http\Controllers\ImageBankController::class, 'images'])->name('images.list');
     Route::post('/catalogo/products/{product}/images/from-bank', [\App\Http\Controllers\ImageBankController::class, 'attach'])->name('catalog.images.from-bank');
+    Route::post('/catalogo/delete-products', [CatalogController::class, 'destroyMany'])->name('catalog.products.destroy-many');
     Route::post('/catalogo/merge-colors', [CatalogController::class, 'mergeColors'])->name('catalog.merge-colors');
     Route::post('/catalogo/products/{product}/colors', [CatalogController::class, 'storeColor'])->name('catalog.colors.store');
     Route::patch('/catalogo/products/{product}/colors', [CatalogController::class, 'colorHex'])->name('catalog.colors.hex');

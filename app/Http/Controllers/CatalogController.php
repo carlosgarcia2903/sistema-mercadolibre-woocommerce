@@ -155,6 +155,20 @@ class CatalogController extends Controller
         return back()->with('success', 'Producto eliminado.');
     }
 
+    /** Elimina varios productos seleccionados en la lista. */
+    public function destroyMany(Request $request)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:100'], 'ids.*' => ['integer']]);
+        $products = Product::catalog()->with('images')->whereIn('id', $data['ids'])->get();
+
+        foreach ($products as $product) {
+            $this->images->deleteAll($product);
+            $product->delete();
+        }
+
+        return back()->with('success', $products->count() === 1 ? 'Producto eliminado.' : "{$products->count()} productos eliminados.");
+    }
+
     public function storeImages(Request $request, Product $product)
     {
         $this->ensureCatalog($product);
