@@ -96,6 +96,20 @@ class ProductColorsTest extends TestCase
         $this->assertSame(['dos', 'tres', 'uno'], $slugs);
     }
 
+    public function test_duplicates_a_product_as_an_independent_draft(): void
+    {
+        Storage::fake('public');
+        $p = $this->product('original');
+
+        $this->actingAs(User::factory()->create())->post("/catalogo/products/{$p->id}/duplicate")->assertSessionHasNoErrors();
+
+        $copy = Product::catalog()->where('id', '!=', $p->id)->first();
+        $this->assertSame(['draft', 'Ajuar original (copia)'], [$copy->status, $copy->name]);
+        $this->assertSame(0, $copy->variants()->first()->stock);
+        $this->assertNotSame($p->images()->first()->path, $copy->images()->first()->path);
+        Storage::disk('public')->assertExists($copy->images()->first()->path);
+    }
+
     public function test_adds_a_color_with_the_same_sizes(): void
     {
         Storage::fake('public');

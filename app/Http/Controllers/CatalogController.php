@@ -155,6 +155,38 @@ class CatalogController extends Controller
         return back()->with('success', 'Producto eliminado.');
     }
 
+    /** Copia como borrador: mismas tallas, colores, precios, categorías y fotos; sin stock ni códigos. */
+    public function duplicate(Product $product)
+    {
+        $this->ensureCatalog($product);
+
+        $name = Str::limit($product->name, 240, '') . ' (copia)';
+        $copy = $product->replicate(['slug', 'sku', 'site_position', 'source_id']);
+        $copy->fill([
+            'name' => $name,
+            'slug' => $this->uniqueSlug($name),
+            'status' => 'draft',
+            // Nada que la ligue al original: origen de WooCommerce, direcciones antiguas o unión de colores.
+            'attributes' => \Illuminate\Support\Arr::except((array) $product->attributes, ['woocommerce', 'previous_slugs', 'merged_into']),
+        ])->save();
+
+        foreach ($product->variants()->orderBy('sort_order')->orderBy('id')->get() as $v) {
+            $copy->variants()->create($v->only(['size', 'color', 'sort_order', 'sale_price', 'wholesale_price', 'cost_price']) + ['stock' => 0]);
+        }
+
+        foreach ($product->images()->get() as $image) {
+            // Cada producto con su propio archivo: borrar una foto en uno no afecta al otro.
+            $path = "catalog/{$copy->id}/" . Str::uuid() . '.jpg';
+            if ($this->images->disk()->exists($image->path) && $this->images->disk()->copy($image->path, $path)) {
+                $copy->images()->create(['path' => $path, 'color' => $image->color, 'sort_order' => $image->sort_order, 'width' => $image->width, 'height' => $image->height]);
+            }
+        }
+
+        $copy->categories()->sync($product->categories()->pluck('categories.id')->all());
+
+        return back()->with('success', "Se creó «{$copy->name}» como borrador y sin stock.");
+    }
+
     /** Todos los productos no archivados en el orden del sitio, para arrastrarlos. */
     public function positions()
     {

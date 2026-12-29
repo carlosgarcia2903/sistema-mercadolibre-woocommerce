@@ -183,6 +183,7 @@ export default function Index({ auth, products, tab, catalogMode = false, filter
                                                 <td className="py-2 px-4"><span className={`text-xs px-2 py-0.5 rounded ${statusStyle[p.status] || statusStyle.draft}`}>{options.statuses?.[p.status] || p.status}</span></td>
                                                 <td className="py-2 px-4 text-right text-sm font-medium whitespace-nowrap">
                                                     <span className="text-violet-600">Editar</span>
+                                                    <button onClick={(e) => { e.stopPropagation(); router.post(route('catalog.products.duplicate', p.id), {}, { preserveScroll: true, preserveState: true }); }} className="ml-3 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200">Duplicar</button>
                                                     <button onClick={(e) => { e.stopPropagation(); removeProducts([p]); }} className="ml-3 text-red-500 hover:text-red-700">Eliminar</button>
                                                 </td>
                                             </tr>
