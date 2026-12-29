@@ -53,7 +53,7 @@ class WebOrderPresenter
     protected function items(WebOrder $w): array
     {
         return $w->order->sales->map(function ($s) {
-            $image = $s->product?->images->first();
+            $image = $s->product?->imagesFor($s->color)->first();
 
             return [
                 'name' => $s->product?->name ?? 'Producto',

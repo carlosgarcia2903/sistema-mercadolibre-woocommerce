@@ -52,7 +52,7 @@ class CheckoutService
                 continue;
             }
             $price = (int) round($v->sale_price);
-            $image = $v->product->images->first();
+            $image = $v->product->imagesFor($v->color)->first();
             $lines[] = [
                 'variant_id' => $v->id,
                 'product_id' => $v->product_id,

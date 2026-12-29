@@ -110,6 +110,15 @@ class ProductColorsTest extends TestCase
         Storage::disk('public')->assertExists($copy->images()->first()->path);
     }
 
+    public function test_each_color_gets_its_own_photo(): void
+    {
+        $p = $this->product('fotos');
+        $p->images()->first()->update(['color' => 'Rojo']);
+        $p->images()->create(['path' => "catalog/{$p->id}/b.jpg", 'color' => 'Gris', 'sort_order' => 1, 'width' => 800, 'height' => 800]);
+
+        $this->assertStringEndsWith('b.jpg', $p->fresh()->imagesFor('Gris')->first()->path);
+    }
+
     public function test_adds_a_color_with_the_same_sizes(): void
     {
         Storage::fake('public');
