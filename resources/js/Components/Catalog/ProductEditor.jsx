@@ -1,3 +1,4 @@
+import BankGrid from '@/Components/Catalog/BankGrid';
 import { router } from '@inertiajs/react';
 import { Reorder } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
@@ -307,6 +308,17 @@ function PhotosTab({ product, options, errors }) {
     const [uploading, setUploading] = useState(false);
     const fileRef = useRef(null);
     const [uploadColor, setUploadColor] = useState('');
+    const [bank, setBank] = useState(false);
+    const [chosen, setChosen] = useState([]);
+
+    function addFromBank() {
+        setUploading(true);
+        router.post(route('catalog.images.from-bank', product.id), { paths: chosen, color: uploadColor }, {
+            preserveScroll: true, preserveState: true,
+            onSuccess: () => { setChosen([]); setBank(false); },
+            onFinish: () => setUploading(false),
+        });
+    }
     const colors = (product.colors || []).map((c) => c.name);
 
     useEffect(() => setItems(product.images), [product.images]);
@@ -355,7 +367,30 @@ function PhotosTab({ product, options, errors }) {
                     {uploading ? 'Subiendo…' : `${product.images.length}/${options.maxImages} fotos · mínimo ${options.minSide}x${options.minSide} px · se guardan como JPG (máx. 2000 px)`}
                 </span>
             </div>
+            <button type="button" onClick={() => setBank(!bank)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 text-sm">
+                {bank ? 'Cerrar el banco' : '🖼️ Elegir del banco de imágenes'}
+            </button>
             {errors?.images && <p className="text-sm text-red-500">{errors.images}</p>}
+
+            {bank && (
+                <div className="rounded-xl bg-gray-50 dark:bg-slate-800/60 p-3 space-y-3">
+                    <BankGrid
+                        renderItem={(img) => {
+                            const on = chosen.includes(img.path);
+                            return (
+                                <button type="button" key={img.path} title={`${img.name}${img.color ? ` · ${img.color}` : ''}`}
+                                    onClick={() => setChosen(on ? chosen.filter((x) => x !== img.path) : [...chosen, img.path])}
+                                    className={`rounded-lg overflow-hidden border-2 ${on ? 'border-violet-600' : 'border-transparent'}`}>
+                                    <img src={img.url} alt={img.name} loading="lazy" className="w-full aspect-square object-cover" />
+                                </button>
+                            );
+                        }}
+                    />
+                    <button type="button" onClick={addFromBank} disabled={!chosen.length || uploading} className="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-medium disabled:opacity-50">
+                        Agregar {chosen.length || ''} al producto{uploadColor ? ` (color ${uploadColor})` : ''}
+                    </button>
+                </div>
+            )}
 
             {items.length === 0 ? (
                 <p className="text-sm text-gray-500 dark:text-gray-400">Aún no hay fotos. La primera será la principal en todos los canales.</p>

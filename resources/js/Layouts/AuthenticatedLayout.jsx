@@ -49,6 +49,9 @@ export default function AuthenticatedLayout({ header, children }) {
                             <NavLink href={route('catalog.index')} active={route().current('catalog.index')}>
                                 Catálogo
                             </NavLink>
+                            <NavLink href={route('images.index')} active={route().current('images.index')}>
+                                Banco de imágenes
+                            </NavLink>
                             <NavLink href={route('publisher.index')} active={route().current('publisher.index')}>
                                 Publicador IA
                             </NavLink>
@@ -168,6 +171,9 @@ export default function AuthenticatedLayout({ header, children }) {
                                 </ResponsiveNavLink>
                                 <ResponsiveNavLink href={route('catalog.index')} active={route().current('catalog.index')}>
                                     Catálogo
+                                </ResponsiveNavLink>
+                                <ResponsiveNavLink href={route('images.index')} active={route().current('images.index')}>
+                                    Banco de imágenes
                                 </ResponsiveNavLink>
                                 <ResponsiveNavLink href={route('publisher.index')} active={route().current('publisher.index')}>
                                     Publicador IA

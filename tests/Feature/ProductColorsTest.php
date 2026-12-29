@@ -50,6 +50,25 @@ class ProductColorsTest extends TestCase
         $this->assertStringContainsString('rosado', $data['colors'][1]['image']['url']);
     }
 
+    public function test_copies_a_photo_from_the_bank_to_another_product(): void
+    {
+        Storage::fake('public');
+        $source = $this->product('origen');
+        $jpg = \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 800, 800)->getContent();
+        Storage::disk('public')->put($source->images()->first()->path, $jpg);
+        $target = $this->product('destino');
+        $user = User::factory()->create();
+        $path = $source->images()->first()->path;
+
+        $this->actingAs($user)->getJson('/banco-imagenes/lista?q=origen')->assertOk()->assertJsonPath('total', 1);
+        $this->actingAs($user)->post("/catalogo/products/{$target->id}/images/from-bank", ['paths' => [$path], 'color' => 'Rojo'])->assertSessionHasNoErrors();
+
+        $copy = $target->images()->where('color', 'Rojo')->first();
+        $this->assertNotSame($path, $copy->path);
+        Storage::disk('public')->assertExists($path);
+        $this->actingAs($user)->post("/catalogo/products/{$target->id}/images/from-bank", ['paths' => ['../.env']])->assertSessionHasErrors('images');
+    }
+
     public function test_adds_a_color_with_the_same_sizes(): void
     {
         Storage::fake('public');
