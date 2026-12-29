@@ -42,8 +42,6 @@ WEBPAY_FEE_PERCENT=        # comisión del contrato
 MAIL_MAILER=smtp           # en local es «log»: no envía
 ```
 
-Confirmar en `.env.example` y `documentacion/api-sitio.md` el formato de las URL antes de guardar.
-
 ## 3. `.env` de la tienda
 
 ```env
