@@ -59,7 +59,12 @@ No se usa `NODE_EXTRA_CA_CERTS` en producción.
 
 1. Respaldar la base de producción y el WordPress completo.
 2. Sincronizar las órdenes de WooCommerce (historial).
-3. Cargar el catálogo y revisarlo.
+3. Cargar el catálogo (después de desplegar y migrar):
+   - Local: `php artisan catalog:export` crea `storage/app/private/catalogo-AAAAMMDD-HHMMSS.zip`.
+   - Subir ese zip con el Administrador de archivos de cPanel a `storage/app/private/` del sitio.
+   - Producción, simular: `php artisan catalog:import storage/app/private/EL-ARCHIVO.zip --dry-run`
+   - Si el resumen está bien, repetir sin `--dry-run` y revisar en Productos → Sitio Web.
+   - No pisa el stock ni el costo que ya existan. No incluye menús, home, páginas ni métodos de envío.
 4. Publicar la tienda en un dominio temporal y probar: ficha, carrito, envío, correo, comprobante.
 5. Apuntar `gycconfecciones.cl` a la tienda nueva.
 6. `WOOCOMMERCE_RETIRED=true` y `php artisan config:clear`.
