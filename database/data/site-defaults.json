@@ -1,0 +1,271 @@
+{
+    "settings": {
+        "home": {
+            "hero": {
+                "text": "Prendas pensadas para cuidar, acompañar y llenar de alegría cada aventura. Calidad, comodidad y diseños con mucho amor.",
+                "image": "site/99bd72e1-df2e-4879-8410-812a758a12c6.jpg",
+                "title": "Pequeños momentos,",
+                "eyebrow": "GC Confecciones · Moda infantil",
+                "primary_cta": {
+                    "type": "catalog",
+                    "label": "Ver catálogo",
+                    "value": ""
+                },
+                "title_accent": "grandes ternuras.",
+                "secondary_cta": {
+                    "type": "link",
+                    "label": "",
+                    "value": ""
+                }
+            }
+        },
+        "menu_header": [
+            {
+                "type": "home",
+                "label": "Inicio",
+                "value": "",
+                "visible": true,
+                "children": []
+            },
+            {
+                "type": "category",
+                "label": "Bebés",
+                "value": "ajuares-bebe",
+                "visible": true,
+                "children": [
+                    {
+                        "type": "category",
+                        "label": "Ajuares",
+                        "value": "ajuares-bebe",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Bodys",
+                        "value": "bodys",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Camisetas",
+                        "value": "camiseta",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Bodys Beatle",
+                        "value": "bodys-beatle",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Body Manga Corta",
+                        "value": "bodys-manga-corta",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Pantys",
+                        "value": "pantys",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Pijamas",
+                        "value": "pijama-bebe",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Oso Plush",
+                        "value": "osito-plush",
+                        "visible": true
+                    }
+                ]
+            },
+            {
+                "type": "category",
+                "label": "Niños",
+                "value": "poleras-y-short",
+                "visible": true,
+                "children": [
+                    {
+                        "type": "category",
+                        "label": "Poleras y Short",
+                        "value": "poleras-y-short",
+                        "visible": true
+                    },
+                    {
+                        "type": "category",
+                        "label": "Pantalon Buzo",
+                        "value": "pantalon-buzo",
+                        "visible": true
+                    }
+                ]
+            },
+            {
+                "type": "category",
+                "label": "Accesorios",
+                "value": "promociones",
+                "visible": false,
+                "children": []
+            },
+            {
+                "type": "category",
+                "label": "Promos",
+                "value": "promociones",
+                "visible": true,
+                "children": []
+            }
+        ]
+    },
+    "shipping_methods": [
+        {
+            "name": "Envio RM",
+            "description": "Envio a Comunas de la RM",
+            "price": 3500,
+            "seller_cost": 0,
+            "free_from": 100000,
+            "regions": [
+                "Metropolitana de Santiago"
+            ],
+            "communes": null,
+            "rate_tier": null,
+            "bulk_over_units": null,
+            "bulk_rate_tier": null,
+            "region_rates": null,
+            "is_pickup": false,
+            "is_active": true,
+            "sort_order": 1
+        },
+        {
+            "name": "Blue Express",
+            "description": "Envío a todo Chile con Blue Express",
+            "price": 0,
+            "seller_cost": null,
+            "free_from": null,
+            "regions": null,
+            "communes": null,
+            "rate_tier": "S",
+            "bulk_over_units": 30,
+            "bulk_rate_tier": "M",
+            "region_rates": {
+                "Maule": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Aysén": {
+                    "L": 17000,
+                    "M": 14500,
+                    "S": 9500,
+                    "XS": 5200
+                },
+                "Ñuble": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Atacama": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Biobío": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Coquimbo": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Los Lagos": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Los Ríos": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Tarapacá": {
+                    "L": 17000,
+                    "M": 14500,
+                    "S": 9500,
+                    "XS": 5200
+                },
+                "Antofagasta": {
+                    "L": 17000,
+                    "M": 14500,
+                    "S": 9500,
+                    "XS": 5200
+                },
+                "Valparaíso": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "La Araucanía": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Arica y Parinacota": {
+                    "L": 17000,
+                    "M": 14500,
+                    "S": 9500,
+                    "XS": 5200
+                },
+                "Metropolitana de Santiago": {
+                    "L": 5400,
+                    "M": 4800,
+                    "S": 4200,
+                    "XS": 3100
+                },
+                "Libertador General Bernardo O'Higgins": {
+                    "L": 9200,
+                    "M": 7300,
+                    "S": 5600,
+                    "XS": 4300
+                },
+                "Magallanes y de la Antártica Chilena": {
+                    "L": 17000,
+                    "M": 14500,
+                    "S": 9500,
+                    "XS": 5200
+                }
+            },
+            "is_pickup": false,
+            "is_active": true,
+            "sort_order": 2
+        },
+        {
+            "name": "Retiro en Tienda",
+            "description": null,
+            "price": 0,
+            "seller_cost": 0,
+            "free_from": 100018,
+            "regions": null,
+            "communes": null,
+            "rate_tier": null,
+            "bulk_over_units": null,
+            "bulk_rate_tier": null,
+            "region_rates": null,
+            "is_pickup": true,
+            "is_active": true,
+            "sort_order": 3
+        }
+    ]
+}
